@@ -1,0 +1,4 @@
+node_modules/
+out/
+chunks/
+.DS_Store
