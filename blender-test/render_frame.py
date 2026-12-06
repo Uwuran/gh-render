@@ -11,7 +11,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "frame1.png")
 
 scene = bpy.context.scene
-scene.render.engine = 'BLENDER_EEVEE_NEXT' if bpy.app.version >= (4, 2, 0) else 'BLENDER_EEVEE'
+for _engine in ('BLENDER_EEVEE_NEXT', 'BLENDER_EEVEE'):
+    try:
+        scene.render.engine = _engine
+        print("ENGINE:", _engine, "| blender:", bpy.app.version_string)
+        break
+    except Exception as e:
+        print("engine", _engine, "not available:", e)
+else:
+    raise RuntimeError("no Eevee engine available")
 scene.render.resolution_x = 540
 scene.render.resolution_y = 960
 scene.render.resolution_percentage = 100
