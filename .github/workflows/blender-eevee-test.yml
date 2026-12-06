@@ -1,0 +1,39 @@
+name: Blender Eevee test (1 frame)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  blender-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Blender (apt, same as local VM)
+        run: |
+          START=$(date +%s)
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y blender
+          echo "APT_SECONDS=$(( $(date +%s) - START ))"
+          blender --version
+
+      - name: Build iceberg scene (stage-1 script)
+        run: |
+          START=$(date +%s)
+          blender --background --python blender-test/build_iceberg.py
+          echo "BUILD_SECONDS=$(( $(date +%s) - START ))"
+          ls -la iceberg_scene.blend
+
+      - name: Render frame 1 (Eevee, software GL)
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          START=$(date +%s)
+          blender --background iceberg_scene.blend --python blender-test/render_frame.py
+          echo "RENDER_STEP_SECONDS=$(( $(date +%s) - START ))"
+
+      - name: Upload frame
+        uses: actions/upload-artifact@v4
+        with:
+          name: blender-eevee-frame1
+          path: blender-test/frame1.png
