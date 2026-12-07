@@ -14,6 +14,9 @@ jobs:
           START=$(date +%s)
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y blender
+          # Eevee headless needs EGL/GLES at render time; apt's blender
+          # package does not pull them in (run 2 aborted: libEGL.so.1 missing).
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y libegl1 libgles2
           echo "APT_SECONDS=$(( $(date +%s) - START ))"
           blender --version
 
