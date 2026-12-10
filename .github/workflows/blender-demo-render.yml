@@ -1,0 +1,106 @@
+name: Blender demo render (Lantern Walk — Rust Take)
+
+# Render demo Blender 20 detik (480 frame, 9:16, Eevee) secara chunked +
+# paralel di GitHub Actions. Pola diambil dari blender-eevee-test.yml
+# (apt blender + libegl1/libgles2 + LIBGL_ALWAYS_SOFTWARE=1, terbukti
+# run 47727492425) dan render.yml (meta job -> matrix chunk, artifact
+# per chunk). Dipicu manual lewat workflow_dispatch.
+#
+# Test dulu dengan rentang kecil (mis. start 448, end 452, chunk 1)
+# untuk memverifikasi tampilan Eevee Next runner vs still lokal,
+# baru dispatch penuh (1-480, 16 chunk).
+
+on:
+  workflow_dispatch:
+    inputs:
+      start_frame:
+        description: 'Frame awal (1-480)'
+        required: true
+        type: number
+        default: 1
+      end_frame:
+        description: 'Frame akhir (1-480)'
+        required: true
+        type: number
+        default: 480
+      chunk_count:
+        description: 'Jumlah chunk (job paralel, maks 20)'
+        required: true
+        type: number
+        default: 16
+
+permissions:
+  contents: read
+
+jobs:
+  meta:
+    name: Hitung chunk
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      chunks: ${{ steps.chunks.outputs.chunks }}
+    steps:
+      - name: Hitung rentang frame
+        id: chunks
+        run: |
+          python3 - <<'EOF'
+          import json, os
+          start = int("${{ inputs.start_frame }}")
+          end = int("${{ inputs.end_frame }}")
+          n = int("${{ inputs.chunk_count }}")
+          total = end - start + 1
+          base = total // n
+          rem = total % n
+          chunks = []
+          s = start
+          for i in range(n):
+              size = base + (1 if i < rem else 0)
+              if size <= 0:
+                  break
+              e = s + size - 1
+              chunks.append({"index": i, "start": s, "end": e})
+              s = e + 1
+          print("chunks:", chunks)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("chunks=" + json.dumps(chunks) + "\n")
+          EOF
+
+  render-chunk:
+    name: Render chunk ${{ matrix.chunk.index }} (${{ matrix.chunk.start }}-${{ matrix.chunk.end }})
+    needs: meta
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        chunk: ${{ fromJSON(needs.meta.outputs.chunks) }}
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Blender (apt) + EGL/GLES
+        run: |
+          START=$(date +%s)
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y blender
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y libegl1 libgles2
+          echo "APT_SECONDS=$(( $(date +%s) - START ))"
+          blender --version
+
+      - name: Render frames ${{ matrix.chunk.start }}-${{ matrix.chunk.end }}
+        run: |
+          START=$(date +%s)
+          blender --background demo-rust-mcp/rust_mcp_demo_402.blend --python demo-rust-mcp/render_range.py -- --start ${{ matrix.chunk.start }} --end ${{ matrix.chunk.end }}
+          echo "RENDER_STEP_SECONDS=$(( $(date +%s) - START ))"
+          ls frames/ | head -5
+          echo "FRAMES_RENDERED=$(ls frames/ | wc -l)"
+
+      - name: Upload frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-frames-${{ matrix.chunk.start }}-${{ matrix.chunk.end }}
+          path: frames/
+          if-no-files-found: error
+          retention-days: 7
