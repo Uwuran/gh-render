@@ -1,0 +1,104 @@
+name: Blender demo render (Kereta Minum Air)
+
+# Render demo 3D kereta 16 detik (480 frame, 1080x1920, Eevee) chunked +
+# paralel. Blender 5.3.0 resmi (tarball) agar sama persis dengan lokal;
+# libegl1/libgles2 + LIBGL_ALWAYS_SOFTWARE=1 untuk Eevee headless
+# (pola terbukti blender-demo-render.yml).
+
+on:
+  workflow_dispatch:
+    inputs:
+      start_frame:
+        description: 'Frame awal (1-480)'
+        required: true
+        type: number
+        default: 1
+      end_frame:
+        description: 'Frame akhir (1-480)'
+        required: true
+        type: number
+        default: 480
+      chunk_count:
+        description: 'Jumlah chunk (job paralel, maks 20)'
+        required: true
+        type: number
+        default: 16
+
+permissions:
+  contents: read
+
+jobs:
+  meta:
+    name: Hitung chunk
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      chunks: ${{ steps.chunks.outputs.chunks }}
+    steps:
+      - name: Hitung rentang frame
+        id: chunks
+        run: |
+          python3 - <<'EOF'
+          import json, os
+          start = int("${{ inputs.start_frame }}")
+          end = int("${{ inputs.end_frame }}")
+          n = int("${{ inputs.chunk_count }}")
+          total = end - start + 1
+          base = total // n
+          rem = total % n
+          chunks = []
+          s = start
+          for i in range(n):
+              size = base + (1 if i < rem else 0)
+              if size <= 0:
+                  break
+              e = s + size - 1
+              chunks.append({"index": i, "start": s, "end": e})
+              s = e + 1
+          print("chunks:", chunks)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("chunks=" + json.dumps(chunks) + "\n")
+          EOF
+
+  render-chunk:
+    name: Render chunk ${{ matrix.chunk.index }} (${{ matrix.chunk.start }}-${{ matrix.chunk.end }})
+    needs: meta
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        chunk: ${{ fromJSON(needs.meta.outputs.chunks) }}
+    env:
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install EGL/GLES + Blender 5.3.0 resmi
+        run: |
+          START=$(date +%s)
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y libegl1 libgles2 libx11-6 libxi6 libxkbcommon0 libsm6
+          curl -fsSL -o /tmp/blender.tar.xz https://download.blender.org/release/Blender5.3/blender-5.3.0-linux-x64.tar.xz
+          mkdir -p /tmp/blender && tar -xf /tmp/blender.tar.xz -C /tmp/blender --strip-components=1
+          echo "SETUP_SECONDS=$(( $(date +%s) - START ))"
+          /tmp/blender/blender --version | head -1
+
+      - name: Render frames ${{ matrix.chunk.start }}-${{ matrix.chunk.end }}
+        run: |
+          START=$(date +%s)
+          mkdir -p frames
+          /tmp/blender/blender --background demo-3d-kereta/scene.blend \
+            -o frames/f_ -F PNG \
+            -s ${{ matrix.chunk.start }} -e ${{ matrix.chunk.end }} -a 2>&1 | tail -5
+          echo "RENDER_STEP_SECONDS=$(( $(date +%s) - START ))"
+          echo "FRAMES_RENDERED=$(ls frames/ | wc -l)"
+
+      - name: Upload frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: kereta-frames-${{ matrix.chunk.start }}-${{ matrix.chunk.end }}
+          path: frames/
+          if-no-files-found: error
+          retention-days: 7
