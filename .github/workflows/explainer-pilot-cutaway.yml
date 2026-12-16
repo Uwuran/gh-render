@@ -1,0 +1,148 @@
+name: explainer pilot cutaway render
+
+# Uji render chunked paralel explainer-video (doorlessai, MIT) di Actions.
+# Materi sama persis uji lokal: machine-cutaway-3d, 12 dtk, 1080x1920,
+# 60fps, 720 frame (lokal: 39m36s, +-3,3 dtk/frame, 1 worker).
+# Upstream di-clone saat runtime; tidak ada kode pihak ketiga di repo ini.
+# Tanpa secret / API key.
+
+on:
+  workflow_dispatch:
+    inputs:
+      chunk_count:
+        description: 'Jumlah chunk paralel (720 frame dibagi rata)'
+        required: true
+        type: number
+        default: 24
+
+permissions:
+  contents: read
+
+env:
+  TOTAL_FRAMES: 3276
+  FPS: 60
+  TARGET: pilot-cutaway/scene.html
+
+jobs:
+  meta:
+    name: Hitung chunk
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      chunks: ${{ steps.chunks.outputs.chunks }}
+    steps:
+      - id: chunks
+        run: |
+          python3 - <<'EOF'
+          import json, os
+          total = int(os.environ["TOTAL_FRAMES"])
+          n = int("${{ inputs.chunk_count }}")
+          base, rem = divmod(total, n)
+          chunks, s = [], 0
+          for i in range(n):
+              size = base + (1 if i < rem else 0)
+              if size <= 0:
+                  break
+              chunks.append({"index": i, "start": s, "frames": size})
+              s += size
+          print("chunks:", chunks)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write("chunks=" + json.dumps(chunks) + "\n")
+          EOF
+
+  render:
+    name: Chunk ${{ matrix.chunk.index }} (frame ${{ matrix.chunk.start }} +${{ matrix.chunk.frames }})
+    needs: meta
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        chunk: ${{ fromJSON(needs.meta.outputs.chunks) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clone upstream explainer-video (shallow)
+        run: |
+          date -u +%s > /tmp/t0
+          git clone --depth 1 https://github.com/doorlessai/explainer-video.git explainer-video
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm install (tanpa script)
+        working-directory: explainer-video
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Pasang Chrome (runner tidak menyediakan google-chrome)
+        run: |
+          # Chrome ternyata ada di runner; yang hilang hanya ffmpeg.
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          if ! command -v google-chrome >/dev/null; then
+            curl -fsSL -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+            sudo apt-get install -y -qq /tmp/chrome.deb
+          fi
+          google-chrome --version; ffmpeg -version | head -1
+      - name: Render chunk
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          start=$(date -u +%s)
+          node pilot-cutaway/render-chunk.mjs "$TARGET" \
+            ${{ matrix.chunk.start }} ${{ matrix.chunk.frames }} "$FPS" \
+            "chunk-$(printf %02d ${{ matrix.chunk.index }}).mp4"
+          end=$(date -u +%s)
+          echo "RENDER_SECONDS=$((end-start))" >> "$GITHUB_ENV"
+          echo "JOB_SECONDS=$((end-$(cat /tmp/t0)))" >> "$GITHUB_ENV"
+          ffprobe -v error -count_frames -select_streams v:0 \
+            -show_entries stream=width,height,avg_frame_rate,nb_read_frames \
+            -of compact "chunk-$(printf %02d ${{ matrix.chunk.index }}).mp4"
+      - name: Catat timing
+        run: |
+          printf '{"index":%s,"start":%s,"frames":%s,"render_seconds":%s,"job_seconds":%s}\n' \
+            ${{ matrix.chunk.index }} ${{ matrix.chunk.start }} \
+            ${{ matrix.chunk.frames }} "$RENDER_SECONDS" "$JOB_SECONDS" \
+            > "timing-$(printf %02d ${{ matrix.chunk.index }}).json"
+          cat "timing-$(printf %02d ${{ matrix.chunk.index }}).json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.chunk.index }}
+          path: |
+            chunk-*.mp4
+            timing-*.json
+          retention-days: 3
+
+  join:
+    name: Gabung segmen
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          merge-multiple: true
+          path: parts
+      - name: Pasang ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Concat + verifikasi
+        run: |
+          ls -la parts
+          cat parts/timing-*.json
+          for f in $(ls parts/chunk-*.mp4 | sort); do
+            echo "file '$PWD/$f'" >> concat.txt
+          done
+          cat concat.txt
+          ffmpeg -y -v error -f concat -safe 0 -i concat.txt \
+            -c copy pilot-cutaway-visual.mp4
+          ffprobe -v error -count_frames -select_streams v:0 \
+            -show_entries stream=width,height,avg_frame_rate,nb_read_frames,codec_name \
+            -show_entries format=duration -of default=noprint_wrappers=1 \
+            pilot-cutaway-visual.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pilot-cutaway-final
+          path: |
+            pilot-cutaway-visual.mp4
+            parts/timing-*.json
+          retention-days: 7

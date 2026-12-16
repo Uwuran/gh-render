@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>5 Pins Decide If Your Door Opens</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+</head><body>
+<script type="module">
+import * as T from "three";
+import { ExplainerStage } from "/core/runtime/stage.js";
+import { createPhysicalWorld } from "/core/runtime/physical-world.js";
+import { smoothstep, smootherstep, lerp, TAU } from "/core/runtime/motion.js";
+
+const DUR=54.6;
+const PHRASES=[{"s": 0.0, "e": 0.92, "t": "Five tiny pins"}, {"s": 0.8, "e": 1.92, "t": "decide whether your"}, {"s": 1.8, "e": 2.82, "t": "front door opens."}, {"s": 3.22, "e": 4.04, "t": "Inside the lock,"}, {"s": 4.12, "e": 5.02, "t": "a round plug"}, {"s": 4.9, "e": 5.86, "t": "sits inside a"}, {"s": 5.74, "e": 6.56, "t": "fixed housing."}, {"s": 6.94, "e": 7.72, "t": "Above the keyway,"}, {"s": 7.92, "e": 8.98, "t": "five chambers each"}, {"s": 8.86, "e": 9.54, "t": "hold a spring,"}, {"s": 9.84, "e": 10.68, "t": "a driver pin,"}, {"s": 10.56, "e": 11.16, "t": "and a key"}, {"s": 11.04, "e": 11.48, "t": "pin."}, {"s": 11.74, "e": 12.44, "t": "With no key,"}, {"s": 12.76, "e": 13.78, "t": "springs push every"}, {"s": 13.66, "e": 14.72, "t": "driver pin across"}, {"s": 14.6, "e": 15.5, "t": "the shear line."}, {"s": 15.84, "e": 17.04, "t": "That invisible boundary"}, {"s": 16.92, "e": 17.8, "t": "is where plug"}, {"s": 17.68, "e": 18.64, "t": "and housing meet,"}, {"s": 18.9, "e": 19.76, "t": "so nothing can"}, {"s": 19.64, "e": 20.1, "t": "turn."}, {"s": 20.5, "e": 21.1, "t": "Slide in the"}, {"s": 20.98, "e": 21.64, "t": "wrong key,"}, {"s": 21.96, "e": 22.32, "t": "and at least"}, {"s": 22.2, "e": 23.18, "t": "one pin still"}, {"s": 23.06, "e": 24.18, "t": "crosses that line."}, {"s": 24.54, "e": 25.4, "t": "The plug jams,"}, {"s": 25.62, "e": 26.26, "t": "even if four"}, {"s": 26.14, "e": 26.76, "t": "of the five"}, {"s": 26.64, "e": 27.64, "t": "pins are perfect."}, {"s": 27.52, "e": 28.36, "t": "But the right"}, {"s": 28.24, "e": 28.9, "t": "key is a"}, {"s": 28.78, "e": 29.62, "t": "tiny staircase,"}, {"s": 30.02, "e": 30.7, "t": "cut to five"}, {"s": 30.58, "e": 31.52, "t": "exact depths."}, {"s": 32.0, "e": 32.82, "t": "Each cut lifts"}, {"s": 32.7, "e": 34.0, "t": "its stack until"}, {"s": 33.88, "e": 34.66, "t": "the gap lands"}, {"s": 34.54, "e": 35.56, "t": "exactly on the"}, {"s": 35.44, "e": 36.14, "t": "shear line."}, {"s": 36.52, "e": 37.46, "t": "Long pins settle"}, {"s": 37.34, "e": 38.34, "t": "into deep cuts."}, {"s": 38.68, "e": 39.56, "t": "Short pins ride"}, {"s": 39.44, "e": 40.52, "t": "on shallow ones."}, {"s": 40.94, "e": 41.94, "t": "Now nothing crosses"}, {"s": 41.82, "e": 42.48, "t": "the boundary,"}, {"s": 42.76, "e": 43.32, "t": "so the whole"}, {"s": 43.2, "e": 44.06, "t": "plug is free."}, {"s": 44.36, "e": 45.06, "t": "Turn the key,"}, {"s": 44.94, "e": 45.62, "t": "and the plug"}, {"s": 45.5, "e": 46.32, "t": "turns with it,"}, {"s": 46.38, "e": 47.02, "t": "pulling the bolt"}, {"s": 46.9, "e": 47.38, "t": "back."}, {"s": 47.66, "e": 48.54, "t": "Five pins with"}, {"s": 48.42, "e": 49.62, "t": "six depths each"}, {"s": 49.5, "e": 50.44, "t": "can make seven"}, {"s": 50.32, "e": 50.97, "t": "thousand,"}, {"s": 50.85, "e": 52.54, "t": "seven hundred seventy-six"}, {"s": 52.42, "e": 53.2, "t": "different keys."}];
+const stage=new ExplainerStage({id:"ep-pilot-cutaway",title:document.title,duration:DUR,fps:60,bg:"#090a0c",
+ captions:PHRASES.map(p=>({start:p.s,end:p.e,text:p.t})),events:[],
+ chapters:[{start:0,end:11,title:"Five pins"},{start:11,end:27.5,title:"Locked"},
+ {start:27.5,end:44,title:"The right key"},{start:44,end:DUR,title:"The plug turns"}]});
+const world=createPhysicalWorld("sunlit-concrete",{fogDensity:0,floor:false,fov:30,exposure:0.97,shadowSpan:7});
+const {scene,camera,sun,hemi,rim}=world;
+scene.environmentIntensity=0.4; hemi.intensity=0.55;
+sun.position.set(-6,9,6); sun.intensity=3.0;
+rim.position.set(4,3,-6); rim.intensity=2.4;
+const renderer=world.renderer; renderer.localClippingEnabled=true;
+const clip=new T.Plane(new T.Vector3(0,0,-1),0.001);
+
+const V=(x,y,z)=>new T.Vector3(x,y,z);
+const std=(c,m=0.3,r=0.38,extra={})=>new T.MeshStandardMaterial({color:c,metalness:m,roughness:r,...extra});
+const brass=std(0xc9973f,0.75,0.3), brassDark=std(0x9a7028,0.7,0.42), brassCut=std(0xe8bd6a,0.55,0.45);
+const steel=std(0xb9c4cd,0.85,0.25), steelDark=std(0x5b656d,0.8,0.35), chrome=std(0xe8eff4,0.92,0.16);
+const iron=std(0x3d4348,0.65,0.5), dark=std(0x14171a,0.2,0.8);
+const redMat=std(0xe23b22,0.3,0.35,{emissive:0x7a1408,emissiveIntensity:0.55});
+const greenMat=std(0x2fbf5a,0.3,0.35,{emissive:0x0d5c26,emissiveIntensity:0.6});
+const ghostMat=std(0xc9973f,0.6,0.3,{transparent:true,opacity:0.16,depthWrite:false});
+const clipped=m=>{const c=m.clone();c.clippingPlanes=[clip];return c;};
+const brassC=clipped(brass), brassDarkC=clipped(brassDark), steelC=clipped(steel);
+
+function mesh(parent,geo,mat,x=0,y=0,z=0){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent.add(m);return m;}
+function box(parent,mat,x,y,z,w,h,d){return mesh(parent,new T.BoxGeometry(w,h,d),mat,x,y,z);}
+function cylX(parent,mat,x,y,z,r,len,seg=48){const m=mesh(parent,new T.CylinderGeometry(r,r,len,seg),mat,x,y,z);m.rotation.z=Math.PI/2;return m;}
+function cylY(parent,mat,x,y,z,r,len,seg=32){return mesh(parent,new T.CylinderGeometry(r,r,len,seg),mat,x,y,z);}
+
+const root=new T.Group(); scene.add(root); root.rotation.z=-0.17;
+// floor pool + green survey lines (grammar echo)
+const floor=mesh(root,new T.PlaneGeometry(30,30),std(0x22262b,0.1,0.9),0,-2.05,-0.4);
+floor.rotation.x=-Math.PI/2; floor.castShadow=false;
+for(const s of[-1,1]){const l=box(root,std(0x20ac44,0,0.6,{emissive:0x0a4d1e,emissiveIntensity:0.5}),0,-2.03,s*2.6,13,0.012,0.09);l.castShadow=false;}
+
+const SHEAR=0.58, PINX=[-1.2,-0.6,0,0.6,1.2], KLEN=[0.62,0.48,0.70,0.6,0.56];
+const housing=new T.Group(); root.add(housing);
+const plugG=new T.Group(); root.add(plugG);       // rotates on X at payoff
+const plugBody=new T.Group(); plugG.add(plugBody);
+// housing: round shell + bible tower, front half clipped away
+cylX(housing,brassC,0,0,0,0.90,4.0,64);
+box(housing,brassC,0,1.18,0,3.3,1.35,1.05);            // bible
+box(housing,brassDarkC,0,1.90,0,3.44,0.14,1.16);       // bible cap
+cylX(housing,brassDarkC,-2.02,0,0,0.97,0.16,64);       // front rim
+cylX(housing,brassDarkC, 2.02,0,0,0.97,0.16,64);       // back rim
+// ghost front shell (fades in/out to show cutaway)
+const ghost=new T.Group(); root.add(ghost);
+const gShell=cylX(ghost,ghostMat,0,0,0,0.90,4.0,48); gShell.castShadow=false;
+const gTower=box(ghost,ghostMat,0,1.18,0,3.3,1.35,1.05); gTower.castShadow=false;
+// cut faces at z=0: annulus housing, tower face with chamber slots
+function annulus(parent,rOut,rIn,x,mat){const s=new T.Shape();s.absarc(0,0,rOut,0,TAU,false);
+ const h=new T.Path();h.absarc(0,0,rIn,0,TAU,true);s.holes.push(h);
+ const m=mesh(parent,new T.ShapeGeometry(s,48),mat,x,0,0.002);m.rotation.y=Math.PI/2;return m;}
+// side cut face (the big readable section): housing profile around plug
+const faceShape=new T.Shape();
+faceShape.moveTo(-2.0,-0.90);faceShape.lineTo(2.0,-0.90);faceShape.lineTo(2.0,0.55);
+faceShape.lineTo(1.65,0.55);faceShape.lineTo(1.65,1.86);faceShape.lineTo(-1.65,1.86);
+faceShape.lineTo(-1.65,0.55);faceShape.lineTo(-2.0,0.55);faceShape.closePath();
+const plugHole=new T.Path();plugHole.absarc(0,0,SHEAR,0,TAU,true);faceShape.holes.push(plugHole);
+mesh(housing,new T.ShapeGeometry(faceShape),brassCut,0,0,0.002).castShadow=false;
+// chamber slots (dark) in tower face
+for(const x of PINX) box(housing,dark,x,1.22,0.006,0.24,1.28,0.012).castShadow=false;
+// plug body (clipped) + keyway slot + front face
+cylX(plugBody,steelC,0,0,0,SHEAR,3.9,64);
+const plugFace=mesh(plugBody,new T.CircleGeometry(SHEAR,48),std(0xd7dee4,0.8,0.3),-1.96,0,0);
+plugFace.rotation.y=-Math.PI/2;
+box(plugBody,dark,-1.97,-0.05,0,0.03,0.78,0.20);        // keyway mouth
+box(plugBody,dark,0,-0.05,0.004,3.7,0.72,0.012).castShadow=false; // keyway channel in section
+for(const x of PINX) box(plugBody,dark,x,0.30,0.006,0.24,0.58,0.012).castShadow=false; // plug chambers
+// shear line dashed
+const shearLine=new T.Line(new T.BufferGeometry().setFromPoints([V(-1.95,SHEAR,0.03),V(1.95,SHEAR,0.03)]),
+ new T.LineDashedMaterial({color:0xffd34d,dashSize:0.14,gapSize:0.09,transparent:true,opacity:0}));
+shearLine.computeLineDistances(); root.add(shearLine);
+const shearGlow=box(root,std(0xffd34d,0,0.5,{transparent:true,opacity:0,emissive:0xa87400,emissiveIntensity:0.8}),0,SHEAR,0.05,3.9,0.06,0.01);
+shearGlow.castShadow=false;
+
+// pins + springs
+const stacks=[];
+function springMesh(){const pts=[];const turns=6,n=90;
+ for(let i=0;i<=n;i++){const a=i/n*turns*TAU;pts.push(V(Math.cos(a)*0.085,i/n,Math.sin(a)*0.085));}
+ return new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),180,0.016,6),steelDark);}
+for(let i=0;i<5;i++){
+ const g=new T.Group(); g.position.x=PINX[i]; root.add(g);
+ const keyPin=new T.Group(); plugG.add(keyPin); keyPin.position.x=PINX[i];
+ const kp=cylY(keyPin,brass,0,KLEN[i]/2,0,0.095,KLEN[i]);
+ const tip=mesh(keyPin,new T.SphereGeometry(0.095,24,16),brass,0,0,0); tip.scale.y=0.75;
+ const driver=cylY(g,steel,0,0,0,0.095,0.42);
+ const spring=springMesh(); spring.castShadow=true; g.add(spring);
+ const ring=mesh(g,new T.TorusGeometry(0.15,0.02,10,32),greenMat,0,0,0.03);
+ ring.visible=false;
+ stacks.push({g,keyPin,driver,spring,ring});
+}
+// cam + bolt
+const cam=cylX(plugG,steelDark,2.25,0,0,0.42,0.22,40);
+box(plugG,steelDark,2.25,0.42,0,0.2,0.5,0.18);
+const boltG=new T.Group(); root.add(boltG);
+box(boltG,steel,3.15,0.1,0,1.5,0.62,0.5);
+box(boltG,iron,3.95,0.1,0,0.18,1.5,0.9); // strike plate
+
+// key builder: blade profile with V cuts; cutBottom[i] absolute y at pin i when seated
+function keyProfile(cutBottom){
+ const s=new T.Shape(); const top=0.22,bot=-0.42;
+ s.moveTo(-1.75,bot); s.lineTo(1.55,bot); s.lineTo(1.85,-0.05); s.lineTo(1.62,top);
+ for(let i=4;i>=0;i--){const x=PINX[i];
+   s.lineTo(x+0.21,top); s.lineTo(x,cutBottom[i]); s.lineTo(x-0.21,top);}
+ s.lineTo(-1.75,top); s.closePath(); return s;
+}
+function makeKey(cutBottom,mat){
+ const g=new T.Group();
+ const blade=mesh(g,new T.ExtrudeGeometry(keyProfile(cutBottom),{depth:0.13,bevelEnabled:true,bevelSize:0.012,bevelThickness:0.01}),mat,0,0,-0.065);
+ box(g,mat,-1.92,0.02,0,0.34,0.95,0.17);                       // shoulder
+ const bow=mesh(g,new T.TorusGeometry(0.52,0.13,18,48),mat,-2.75,0.05,0);
+ bow.scale.set(1,1.25,0.55);
+ box(g,mat,-2.18,0.05,0,0.35,0.4,0.16);
+ return g;
+}
+const rightCuts=KLEN.map(L=>SHEAR-L);
+const wrongCuts=rightCuts.slice(); wrongCuts[2]+=0.24;          // one cut too shallow
+const wrongKey=makeKey(wrongCuts,std(0x8f9aa3,0.85,0.3));
+const rightKey=makeKey(rightCuts,chrome);
+plugG.add(wrongKey); plugG.add(rightKey);
+// key top profile sampler (for pin riding) in key-local x
+function keyTopAt(cuts,x){
+ const top=0.22; if(x>1.85||x<-1.75) return -10;
+ if(x>1.62) return lerp(top,-0.05,(x-1.62)/0.23);
+ for(let i=0;i<5;i++){const d=Math.abs(x-PINX[i]); if(d<0.21) return lerp(cuts[i],top,d/0.21);}
+ return top;
+}
+
+const ease=(t,a,b)=>smootherstep(a,b,t);
+const seg=(t,a,b)=>smoothstep(a,b,t);
+// sentence starts: 0,3.22,6.94,11.74,15.84,20.5,24.54,27.52,32,36.52,40.94,44.36,47.66
+function pose(t){
+ // key choreography: offsets along X (0=seated)
+ const wrongIn=ease(t,20.6,23.4)-ease(t,27.6,29.2);
+ const rightIn=ease(t,29.4,32.2);
+ const hookKey=1-seg(t,3.4,5.2);                       // key hovering at hook, retreats
+ wrongKey.visible=wrongIn>0.001;
+ rightKey.visible=rightIn>0.001||hookKey>0.001;
+ wrongKey.position.x=lerp(-3.4,0,wrongIn);
+ rightKey.position.x=rightIn>0.001?lerp(-3.4,0,rightIn):lerp(-2.55,-3.9,1-hookKey);
+ rightKey.position.y=rightIn>0.001?0:lerp(0,-0.9,1-hookKey);
+ // plug rotation: jam attempts + final turn
+ const jam1=Math.sin(Math.max(0,t-17.6)*7)*0.035*seg(t,17.6,18.2)*(1-seg(t,19.4,20.2));
+ const jam2=Math.sin(Math.max(0,t-24.8)*8)*0.045*seg(t,24.8,25.4)*(1-seg(t,26.8,27.5));
+ const turn=ease(t,44.7,47.2)*1.25;
+ plugG.rotation.x=jam1+jam2+turn;
+ boltG.position.x=-0.85*ease(t,45.2,47.4);
+ // ghost shell: solid at hook, dissolves for cutaway, returns faint at end
+ const cut=seg(t,3.6,6.2);
+ ghostMat.opacity=lerp(0.55,0.08,cut)+0.25*seg(t,50,53.5);
+ ghost.visible=ghostMat.opacity>0.02;
+ shearLine.material.opacity=0.95*seg(t,13.5,15.0);
+ const alignGlow=seg(t,34.5,36.0)*(1-seg(t,43.8,44.6));
+ shearGlow.material.opacity=0.5*seg(t,13.5,15.0)+0.5*alignGlow;
+ // pins
+ const active=wrongIn>0.5?{cuts:wrongCuts,off:wrongKey.position.x}
+             :rightIn>0.001?{cuts:rightCuts,off:rightKey.position.x}:null;
+ stacks.forEach((st,i)=>{
+   let tipY=-0.30;                                       // rest: hangs into keyway
+   if(active){const top=keyTopAt(active.cuts,PINX[i]-active.off);
+     if(top>-5) tipY=Math.max(tipY,top);}
+   if(turn>0.02) tipY=rightCuts[i];                      // seated while turning
+   st.keyPin.position.y=tipY;
+   const gapY=tipY+KLEN[i];
+   st.driver.position.y=gapY+0.21;
+   const springBase=gapY+0.42, springTop=1.80;
+   st.spring.position.y=springBase; st.spring.scale.y=Math.max(0.12,springTop-springBase);
+   const crossed=Math.abs(gapY-SHEAR)>0.03;
+   st.driver.material=(t>11.7&&crossed&&turn<0.02)?redMat:steel;
+   const showRing=(t>33&&t<44.5&&!crossed)||(t>23.8&&t<27.5&&!crossed);
+   st.ring.visible=showRing; st.ring.position.y=SHEAR;
+   const pulse=1+0.18*Math.sin(t*6+i);
+   st.ring.scale.setScalar(pulse);
+ });
+ // camera: beats — orbit/push/lateral/macro/pullback
+ const beats=[ // t, yaw, elev, dist, tx, ty
+  [0,-0.55,0.34,17.5,-0.3,0.35],[3.2,-0.30,0.26,15.5,-0.2,0.4],
+  [6.9,0.05,0.16,14.3,0,0.55],[11.7,0.28,0.10,13.1,0,0.65],
+  [15.8,0.12,0.06,12.2,0,0.6],[20.5,-0.25,0.14,13.4,-0.5,0.4],
+  [24.5,0.18,0.08,11.6,0.1,0.6],[27.5,-0.38,0.20,14.6,-0.7,0.35],
+  [32,0.05,0.10,12.5,-0.2,0.55],[36.5,0.34,0.05,11.2,0.2,0.6],
+  [40.9,0.10,0.12,12.8,0,0.55],[44.4,-0.30,0.24,14.9,0.3,0.4],
+  [47.7,-0.48,0.30,17.0,-0.2,0.4],[54.6,-0.55,0.34,17.5,-0.3,0.35]];
+ let a=beats[0],b=beats[beats.length-1];
+ for(let i=0;i<beats.length-1;i++) if(t>=beats[i][0]&&t<=beats[i+1][0]){a=beats[i];b=beats[i+1];break;}
+ const u=smootherstep(a[0],b[0],t);
+ const yaw=lerp(a[1],b[1],u),elev=lerp(a[2],b[2],u),dist=lerp(a[3],b[3],u);
+ const target=V(lerp(a[4],b[4],u),lerp(a[5],b[5],u),0).applyAxisAngle(V(0,0,1),root.rotation.z);
+ camera.aspect=1080/1920; camera.fov=31;
+ camera.position.set(Math.sin(yaw)*Math.cos(elev),Math.sin(elev),Math.cos(yaw)*Math.cos(elev))
+   .multiplyScalar(dist).add(target);
+ camera.lookAt(target); camera.updateProjectionMatrix();
+}
+
+const green="#61dc7a",white="#ffffff",hot="#ff754a",gold="#ffd34d";
+const heavy='Impact, Haettenschweiler, "Arial Black", sans-serif';
+const regular='Arial, Helvetica, sans-serif';
+const at=(t,a,b)=>smoothstep(a,a+0.25,t)*(1-smoothstep(b-0.25,b,t));
+function project(st,obj,x=0,y=0,z=0){const p=obj.localToWorld(V(x,y,z)).project(camera);
+ return [(p.x+1)*st.W/2,(1-p.y)*st.H/2];}
+function word(st,text,x,y,size,alpha,align="center",color=white,bold=false,role="title"){
+ if(alpha<=0.01)return;
+ st.drawText(text,x,y,{alpha,size,maxWidth:st.W-90,align,color,role,baseline:"middle",
+  weight:bold?900:600,family:bold?heavy:regular,shadowBlur:12,shadowColor:"#000d",
+  strokeWidth:bold?2:3,strokeColor:"#080a0c9c"});}
+function pinLabel(st,name,point,x,y,align,alpha,color=white){
+ if(alpha<0.01)return; const {ctx:g}=st; const size=50;
+ const ax=x+(align==="left"?16:align==="right"?-16:0);
+ const ay=y+(point[1]>y?1:-1)*(size*0.7);
+ g.save();g.globalAlpha=alpha;g.lineCap="round";g.lineJoin="round";
+ g.beginPath();g.moveTo(ax,ay);g.lineTo(ax,lerp(ay,point[1],0.4));g.lineTo(...point);
+ g.lineWidth=7;g.strokeStyle="#080c10ad";g.stroke();
+ g.lineWidth=3;g.strokeStyle=color;g.stroke();
+ g.beginPath();g.arc(...point,9,0,TAU);g.fillStyle=color;g.fill();
+ g.lineWidth=3;g.strokeStyle="#161719";g.stroke();g.restore();
+ word(st,name,x,y,size,alpha,align,color,false,"label");}
+function annotate(t,st){
+ const {safe:s,W,H}=st,mid=W/2,l=s.left+8,r=s.right-8;
+ const hook=1-seg(t,2.7,3.3);
+ word(st,"5 PINS",mid,s.top+95,210,hook,"center",gold,true);
+ word(st,"DECIDE YOUR DOOR",mid,s.top+245,84,hook,"center",white,true);
+ pinLabel(st,"Housing",project(st,housing,1.5,1.7,0),r,s.top+120,"right",at(t,3.6,6.8));
+ pinLabel(st,"Plug",project(st,plugBody,1.55,-0.35,0),r,s.bottom-150,"right",at(t,4.4,6.8),green);
+ pinLabel(st,"Keyway",project(st,plugBody,-1.7,-0.1,0),l,s.bottom-150,"left",at(t,5.2,7.4));
+ const parts=at(t,7.2,11.6);
+ pinLabel(st,"Spring",project(st,stacks[4].g,0,1.55,0),r,s.top+130,"right",parts);
+ pinLabel(st,"Driver pin",project(st,stacks[3].driver,0,0,0.1),r,s.top+330,"right",parts,hot);
+ pinLabel(st,"Key pin",project(st,stacks[0].keyPin,0,0.3,0.1),l,s.bottom-170,"left",parts,green);
+ const locked=at(t,12.2,20.2);
+ word(st,"LOCKED",mid,s.top+105,150,locked,"center",hot,true);
+ pinLabel(st,"Shear line",project(st,root,1.9,SHEAR,0.05),r,s.top+300,"right",at(t,14.2,20.2),gold);
+ pinLabel(st,"Driver crosses it",project(st,stacks[2].driver,0,0,0.1),l,s.top+300,"left",at(t,12.6,16.5),hot);
+ const wrong=at(t,21.0,27.4);
+ word(st,"WRONG KEY",mid,s.top+105,140,wrong,"center",hot,true);
+ pinLabel(st,"One pin crosses",project(st,stacks[2].driver,0,0,0.1),mid,s.top+300,"center",at(t,23.6,27.4),hot);
+ word(st,"4 of 5 perfect — still jammed",mid,s.bottom-260,58,at(t,24.8,27.4),"center",white,false,"caption");
+ const stair=at(t,28.2,32.4);
+ word(st,"A TINY STAIRCASE",mid,s.top+105,118,stair,"center",gold,true);
+ const align=at(t,32.6,40.6);
+ word(st,"EVERY GAP ALIGNS",mid,s.top+105,118,align,"center",green,true);
+ pinLabel(st,"Gap = shear line",project(st,root,-1.2,SHEAR,0.05),l,s.top+300,"left",at(t,34.5,40.6),gold);
+ pinLabel(st,"Deep cut, long pin",project(st,stacks[2].keyPin,0,0.35,0.1),mid,s.bottom-170,"center",at(t,36.8,40.6),green);
+ const free=at(t,41.2,47.4);
+ word(st,t<44.4?"NOW IT TURNS":"BOLT PULLS BACK",mid,s.top+105,132,free,"center",green,true);
+ const end=seg(t,47.9,48.6);
+ if(end>0.01){const n=Math.round(7776*ease(t,48.2,52.2));
+   word(st,n.toLocaleString("en-US"),mid,s.top+150,220,end,"center",gold,true);
+   word(st,"POSSIBLE KEYS",mid,s.top+300,84,end,"center",white,true);
+   word(st,"one ordinary lock",mid,s.bottom-260,58,end,"center",white,false,"caption");}
+ // captions: phrase pill
+ const ph=PHRASES.find(p=>t>=p.s&&t<p.e);
+ if(ph){const g=st.ctx;g.save();
+   g.font='800 54px Arial, Helvetica, sans-serif';
+   const wdt=Math.min(W-110,g.measureText(ph.t).width+56);
+   const x=(W-wdt)/2,y=H-255;
+   g.fillStyle="rgba(20,22,26,0.66)";
+   g.beginPath();g.roundRect(x,y-44,wdt,88,26);g.fill();
+   g.restore();
+   word(st,ph.t,mid,y,54,1,"center",white,true,"caption");}
+}
+stage.start((t,st)=>{
+ pose(t);
+ const {W,H,ctx}=st;
+ const fade=ctx.createLinearGradient(0,0,0,H);
+ fade.addColorStop(0,"#030405");fade.addColorStop(0.55,"#262b31");fade.addColorStop(1,"#090a0c");
+ ctx.fillStyle=fade;ctx.fillRect(0,0,W,H);
+ const {renderer,canvas}=world;
+ if(canvas.width!==W||canvas.height!==H)renderer.setSize(W,H,false);
+ renderer.render(scene,camera);
+ ctx.drawImage(canvas,0,0,W,H);
+ const shade=ctx.createLinearGradient(0,0,0,H);
+ shade.addColorStop(0,"#0009");shade.addColorStop(0.18,"#0000");
+ shade.addColorStop(0.8,"#0000");shade.addColorStop(1,"#0007");
+ ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);
+ annotate(t,st);
+});
+</script></body></html>
