@@ -73,10 +73,14 @@ jobs:
         run: npm install --ignore-scripts --no-audit --no-fund
       - name: Pasang Chrome (runner tidak menyediakan google-chrome)
         run: |
+          # Chrome ternyata ada di runner; yang hilang hanya ffmpeg.
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
           if ! command -v google-chrome >/dev/null; then
             curl -fsSL -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq /tmp/chrome.deb ffmpeg
+            sudo apt-get install -y -qq /tmp/chrome.deb
           fi
           google-chrome --version; ffmpeg -version | head -1
       - name: Render chunk
