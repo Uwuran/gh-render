@@ -30,7 +30,6 @@ const steel=std(0xb9c4cd,0.85,0.25), steelDark=std(0x5b656d,0.8,0.35), chrome=st
 const iron=std(0x3d4348,0.65,0.5), dark=std(0x14171a,0.2,0.8);
 const redMat=std(0xe23b22,0.3,0.35,{emissive:0x7a1408,emissiveIntensity:0.55});
 const greenMat=std(0x2fbf5a,0.3,0.35,{emissive:0x0d5c26,emissiveIntensity:0.6});
-const ghostMat=std(0xc9973f,0.6,0.3,{transparent:true,opacity:0.16,depthWrite:false});
 const clipped=m=>{const c=m.clone();c.clippingPlanes=[clip];return c;};
 const brassC=clipped(brass), brassDarkC=clipped(brassDark), steelC=clipped(steel);
 
@@ -49,42 +48,66 @@ const SHEAR=0.58, PINX=[-1.2,-0.6,0,0.6,1.2], KLEN=[0.62,0.48,0.70,0.6,0.56];
 const housing=new T.Group(); root.add(housing);
 const plugG=new T.Group(); root.add(plugG);       // rotates on X at payoff
 const plugBody=new T.Group(); plugG.add(plugBody);
-// housing: round shell + bible tower, front half clipped away
+// housing: round shell + bible tower; clip plane animates solid -> cutaway
+// (v2: no ghost shell / double image; the real front half is clipped away)
 cylX(housing,brassC,0,0,0,0.90,4.0,64);
 box(housing,brassC,0,1.18,0,3.3,1.35,1.05);            // bible
 box(housing,brassDarkC,0,1.90,0,3.44,0.14,1.16);       // bible cap
 cylX(housing,brassDarkC,-2.02,0,0,0.97,0.16,64);       // front rim
 cylX(housing,brassDarkC, 2.02,0,0,0.97,0.16,64);       // back rim
-// ghost front shell (fades in/out to show cutaway)
-const ghost=new T.Group(); root.add(ghost);
-const gShell=cylX(ghost,ghostMat,0,0,0,0.90,4.0,48); gShell.castShadow=false;
-const gTower=box(ghost,ghostMat,0,1.18,0,3.3,1.35,1.05); gTower.castShadow=false;
-// cut faces at z=0: annulus housing, tower face with chamber slots
-function annulus(parent,rOut,rIn,x,mat){const s=new T.Shape();s.absarc(0,0,rOut,0,TAU,false);
- const h=new T.Path();h.absarc(0,0,rIn,0,TAU,true);s.holes.push(h);
- const m=mesh(parent,new T.ShapeGeometry(s,48),mat,x,0,0.002);m.rotation.y=Math.PI/2;return m;}
-// side cut face (the big readable section): housing profile around plug
-const faceShape=new T.Shape();
-faceShape.moveTo(-2.0,-0.90);faceShape.lineTo(2.0,-0.90);faceShape.lineTo(2.0,0.55);
-faceShape.lineTo(1.65,0.55);faceShape.lineTo(1.65,1.86);faceShape.lineTo(-1.65,1.86);
-faceShape.lineTo(-1.65,0.55);faceShape.lineTo(-2.0,0.55);faceShape.closePath();
-const plugHole=new T.Path();plugHole.absarc(0,0,SHEAR,0,TAU,true);faceShape.holes.push(plugHole);
-mesh(housing,new T.ShapeGeometry(faceShape),brassCut,0,0,0.002).castShadow=false;
+// unclipped end rings: full circles so the shell reads as a round cylinder
+for(const rx of[-2.10,2.10]){
+ const ring=mesh(housing,new T.TorusGeometry(0.90,0.075,18,72),brassDark,rx,0,0);
+ ring.rotation.y=Math.PI/2;
+}
+// section faces at z=0 = only where material is actually cut (v2 fix:
+// v1 filled the whole rectangle, so the housing read as a flat tan block).
+// Shell wall strips above/below the plug + bible tower, corners rounded.
+function roundedRectShape(x0,y0,x1,y1,r){
+ const s=new T.Shape();
+ s.moveTo(x0+r,y0); s.lineTo(x1-r,y0); s.quadraticCurveTo(x1,y0,x1,y0+r);
+ s.lineTo(x1,y1-r); s.quadraticCurveTo(x1,y1,x1-r,y1);
+ s.lineTo(x0+r,y1); s.quadraticCurveTo(x0,y1,x0,y1-r);
+ s.lineTo(x0,y0+r); s.quadraticCurveTo(x0,y0,x0+r,y0);
+ return s;
+}
+const towerFace=new T.Shape(); // bible + top shell strip, one connected profile
+towerFace.moveTo(-2.0,0.58); towerFace.lineTo(2.0,0.58);
+towerFace.quadraticCurveTo(2.0,0.90,1.82,0.90); towerFace.lineTo(1.65,0.90);
+towerFace.lineTo(1.65,1.86); towerFace.lineTo(-1.65,1.86);
+towerFace.lineTo(-1.65,0.90); towerFace.lineTo(-1.82,0.90);
+towerFace.quadraticCurveTo(-2.0,0.90,-2.0,0.58); towerFace.closePath();
+mesh(housing,new T.ShapeGeometry(towerFace),brassCut,0,0,0.002).castShadow=false;
+mesh(housing,new T.ShapeGeometry(roundedRectShape(-2.0,-0.90,2.0,-0.58,0.16)),brassCut,0,0,0.002).castShadow=false;
+// darker inner edge along the plug bore, top and bottom, for cylinder depth
+box(housing,brassDark,0,0.615,0.004,4.0,0.07,0.01).castShadow=false;
+box(housing,brassDark,0,-0.615,0.004,4.0,0.07,0.01).castShadow=false;
 // chamber slots (dark) in tower face
 for(const x of PINX) box(housing,dark,x,1.22,0.006,0.24,1.28,0.012).castShadow=false;
-// plug body (clipped) + keyway slot + front face
+// plug body (clipped) + section face + keyway slot + front face
 cylX(plugBody,steelC,0,0,0,SHEAR,3.9,64);
 const plugFace=mesh(plugBody,new T.CircleGeometry(SHEAR,48),std(0xd7dee4,0.8,0.3),-1.96,0,0);
 plugFace.rotation.y=-Math.PI/2;
 box(plugBody,dark,-1.97,-0.05,0,0.03,0.78,0.20);        // keyway mouth
-box(plugBody,dark,0,-0.05,0.004,3.7,0.72,0.012).castShadow=false; // keyway channel in section
-for(const x of PINX) box(plugBody,dark,x,0.30,0.006,0.24,0.58,0.012).castShadow=false; // plug chambers
+// plug section face (steel, lighter than housing brass); fades as plug turns
+const plugSectionMat=std(0xc3ccd4,0.6,0.42,{transparent:true});
+const plugSection=mesh(plugBody,new T.ShapeGeometry(roundedRectShape(-1.95,-0.58,1.95,0.58,0.10)),plugSectionMat,0,0,0.001);
+plugSection.castShadow=false;
+const darkSection=dark.clone(); darkSection.transparent=true;
+box(plugBody,darkSection,0,-0.05,0.004,3.7,0.72,0.012).castShadow=false; // keyway channel in section
+for(const x of PINX) box(plugBody,darkSection,x,0.30,0.006,0.24,0.58,0.012).castShadow=false; // plug chambers
 // shear line dashed
 const shearLine=new T.Line(new T.BufferGeometry().setFromPoints([V(-1.95,SHEAR,0.03),V(1.95,SHEAR,0.03)]),
  new T.LineDashedMaterial({color:0xffd34d,dashSize:0.14,gapSize:0.09,transparent:true,opacity:0}));
 shearLine.computeLineDistances(); root.add(shearLine);
-const shearGlow=box(root,std(0xffd34d,0,0.5,{transparent:true,opacity:0,emissive:0xa87400,emissiveIntensity:0.8}),0,SHEAR,0.05,3.9,0.06,0.01);
+// v2: shear line as a thick bright band + white core, readable at phone size
+const shearGlow=box(root,std(0xffcf3d,0,0.5,{transparent:true,opacity:0,emissive:0xffa500,emissiveIntensity:1.7}),0,SHEAR,0.05,3.9,0.11,0.01);
 shearGlow.castShadow=false;
+const shearCore=box(root,std(0xffffff,0,0.5,{transparent:true,opacity:0,emissive:0xffffff,emissiveIntensity:1.2}),0,SHEAR,0.056,3.9,0.035,0.01);
+shearCore.castShadow=false;
+for(const ex of[-1.98,1.98]){ // end ticks so the line reads as a boundary, not a stripe
+ const tick=box(root,shearGlow.material,ex,SHEAR,0.05,0.05,0.34,0.01); tick.castShadow=false;
+}
 
 // pins + springs
 const stacks=[];
@@ -106,8 +129,8 @@ for(let i=0;i<5;i++){
 const cam=cylX(plugG,steelDark,2.25,0,0,0.42,0.22,40);
 box(plugG,steelDark,2.25,0.42,0,0.2,0.5,0.18);
 const boltG=new T.Group(); root.add(boltG);
-box(boltG,steel,3.15,0.1,0,1.5,0.62,0.5);
-box(boltG,iron,3.95,0.1,0,0.18,1.5,0.9); // strike plate
+box(boltG,steel,2.82,0.1,0,1.05,0.62,0.5);
+box(boltG,iron,3.45,0.1,0,0.18,1.5,0.9); // strike plate (v2: pulled in so it stays in frame)
 
 // key builder: blade profile with V cuts; cutBottom[i] absolute y at pin i when seated
 function keyProfile(cutBottom){
@@ -117,13 +140,14 @@ function keyProfile(cutBottom){
    s.lineTo(x+0.21,top); s.lineTo(x,cutBottom[i]); s.lineTo(x-0.21,top);}
  s.lineTo(-1.75,top); s.closePath(); return s;
 }
-function makeKey(cutBottom,mat){
- const g=new T.Group();
+function makeKey(cutBottom,baseMat){
+ const mat=baseMat.clone(); mat.transparent=true;
+ const g=new T.Group(); g.userData.mat=mat;
  const blade=mesh(g,new T.ExtrudeGeometry(keyProfile(cutBottom),{depth:0.13,bevelEnabled:true,bevelSize:0.012,bevelThickness:0.01}),mat,0,0,-0.065);
  box(g,mat,-1.92,0.02,0,0.34,0.95,0.17);                       // shoulder
- const bow=mesh(g,new T.TorusGeometry(0.52,0.13,18,48),mat,-2.75,0.05,0);
+ const bow=mesh(g,new T.TorusGeometry(0.46,0.12,18,48),mat,-2.42,0.05,0); // v2: bow closer in
  bow.scale.set(1,1.25,0.55);
- box(g,mat,-2.18,0.05,0,0.35,0.4,0.16);
+ box(g,mat,-2.05,0.05,0,0.3,0.4,0.16);
  return g;
 }
 const rightCuts=KLEN.map(L=>SHEAR-L);
@@ -143,31 +167,39 @@ const ease=(t,a,b)=>smootherstep(a,b,t);
 const seg=(t,a,b)=>smoothstep(a,b,t);
 // sentence starts: 0,3.22,6.94,11.74,15.84,20.5,24.54,27.52,32,36.52,40.94,44.36,47.66
 function pose(t){
- // key choreography: offsets along X (0=seated)
+ // key choreography v2: bow stays inside the frame in every beat.
+ // Hook: right key fully seated (whole lock), then slides out and fades.
+ // Entries start at offset -1.9 (bow edge -4.9, camera widened to fit).
  const wrongIn=ease(t,20.6,23.4)-ease(t,27.6,29.2);
  const rightIn=ease(t,29.4,32.2);
- const hookKey=1-seg(t,3.4,5.2);                       // key hovering at hook, retreats
+ const hookOut=ease(t,3.4,5.4);                        // 0 seated -> 1 withdrawn
  wrongKey.visible=wrongIn>0.001;
- rightKey.visible=rightIn>0.001||hookKey>0.001;
- wrongKey.position.x=lerp(-3.4,0,wrongIn);
- rightKey.position.x=rightIn>0.001?lerp(-3.4,0,rightIn):lerp(-2.55,-3.9,1-hookKey);
- rightKey.position.y=rightIn>0.001?0:lerp(0,-0.9,1-hookKey);
+ rightKey.visible=rightIn>0.001||hookOut<0.999;
+ wrongKey.position.x=lerp(-1.9,0,wrongIn);
+ wrongKey.userData.mat.opacity=1;
+ if(rightIn>0.001){rightKey.position.set(lerp(-1.9,0,rightIn),0,0);rightKey.userData.mat.opacity=1;}
+ else{rightKey.position.set(lerp(0,-1.9,hookOut),lerp(0,-0.55,hookOut),0);
+      rightKey.userData.mat.opacity=1-seg(t,4.6,5.4);}
  // plug rotation: jam attempts + final turn
  const jam1=Math.sin(Math.max(0,t-17.6)*7)*0.035*seg(t,17.6,18.2)*(1-seg(t,19.4,20.2));
  const jam2=Math.sin(Math.max(0,t-24.8)*8)*0.045*seg(t,24.8,25.4)*(1-seg(t,26.8,27.5));
  const turn=ease(t,44.7,47.2)*1.25;
  plugG.rotation.x=jam1+jam2+turn;
  boltG.position.x=-0.85*ease(t,45.2,47.4);
- // ghost shell: solid at hook, dissolves for cutaway, returns faint at end
- const cut=seg(t,3.6,6.2);
- ghostMat.opacity=lerp(0.55,0.08,cut)+0.25*seg(t,50,53.5);
- ghost.visible=ghostMat.opacity>0.02;
+ // v2: real front half clipped away as the cutaway opens (no ghost shell).
+ // Clip constant 1.3 = whole lock at hook; 0.001 = section at z=0.
+ const cut=seg(t,3.6,6.4);
+ clip.constant=lerp(1.3,0.001,cut);
+ // plug section faces fade out while the plug turns (they would swing as a flap)
+ const sectionFade=1-seg(t,44.3,45.1);
+ plugSectionMat.opacity=sectionFade; darkSection.opacity=sectionFade;
  shearLine.material.opacity=0.95*seg(t,13.5,15.0);
  const alignGlow=seg(t,34.5,36.0)*(1-seg(t,43.8,44.6));
- shearGlow.material.opacity=0.5*seg(t,13.5,15.0)+0.5*alignGlow;
+ shearGlow.material.opacity=Math.min(1,0.85*seg(t,13.5,15.0)+0.45*alignGlow);
+ shearCore.material.opacity=shearGlow.material.opacity;
  // pins
- const active=wrongIn>0.5?{cuts:wrongCuts,off:wrongKey.position.x}
-             :rightIn>0.001?{cuts:rightCuts,off:rightKey.position.x}:null;
+ const active=(t>20.4&&t<29.3)?{cuts:wrongCuts,off:wrongKey.position.x}
+             :(t<5.4||t>=29.3)?{cuts:rightCuts,off:rightKey.position.x}:null;
  stacks.forEach((st,i)=>{
    let tipY=-0.30;                                       // rest: hangs into keyway
    if(active){const top=keyTopAt(active.cuts,PINX[i]-active.off);
@@ -186,20 +218,20 @@ function pose(t){
    st.ring.scale.setScalar(pulse);
  });
  // camera: beats — orbit/push/lateral/macro/pullback
- const beats=[ // t, yaw, elev, dist, tx, ty
-  [0,-0.55,0.34,17.5,-0.3,0.35],[3.2,-0.30,0.26,15.5,-0.2,0.4],
-  [6.9,0.05,0.16,14.3,0,0.55],[11.7,0.28,0.10,13.1,0,0.65],
-  [15.8,0.12,0.06,12.2,0,0.6],[20.5,-0.25,0.14,13.4,-0.5,0.4],
-  [24.5,0.18,0.08,11.6,0.1,0.6],[27.5,-0.38,0.20,14.6,-0.7,0.35],
-  [32,0.05,0.10,12.5,-0.2,0.55],[36.5,0.34,0.05,11.2,0.2,0.6],
-  [40.9,0.10,0.12,12.8,0,0.55],[44.4,-0.30,0.24,14.9,0.3,0.4],
-  [47.7,-0.48,0.30,17.0,-0.2,0.4],[54.6,-0.55,0.34,17.5,-0.3,0.35]];
+ const beats=[ // t, yaw, elev, dist, tx, ty  (v2 fov36: whole subject in frame)
+  [0,-0.50,0.30,19.5,0.15,0.35],[3.2,-0.32,0.24,19.0,0.1,0.4],
+  [6.9,0.05,0.15,19.4,0.25,0.55],[11.7,0.26,0.10,18.8,0.25,0.65],
+  [15.8,0.12,0.06,18.4,0.25,0.6],[20.5,-0.22,0.14,22.5,-0.55,0.4],
+  [24.5,0.16,0.08,18.6,0.25,0.6],[27.5,-0.34,0.18,22.5,-0.55,0.35],
+  [32,0.05,0.10,19.2,0.1,0.55],[36.5,0.30,0.05,18.4,0.25,0.6],
+  [40.9,0.10,0.12,19.0,0.25,0.55],[44.4,-0.28,0.22,19.2,0.2,0.4],
+  [47.7,-0.44,0.28,19.5,0.15,0.4],[54.6,-0.50,0.30,19.5,0.15,0.35]];
  let a=beats[0],b=beats[beats.length-1];
  for(let i=0;i<beats.length-1;i++) if(t>=beats[i][0]&&t<=beats[i+1][0]){a=beats[i];b=beats[i+1];break;}
  const u=smootherstep(a[0],b[0],t);
  const yaw=lerp(a[1],b[1],u),elev=lerp(a[2],b[2],u),dist=lerp(a[3],b[3],u);
  const target=V(lerp(a[4],b[4],u),lerp(a[5],b[5],u),0).applyAxisAngle(V(0,0,1),root.rotation.z);
- camera.aspect=1080/1920; camera.fov=31;
+ camera.aspect=1080/1920; camera.fov=36;
  camera.position.set(Math.sin(yaw)*Math.cos(elev),Math.sin(elev),Math.cos(yaw)*Math.cos(elev))
    .multiplyScalar(dist).add(target);
  camera.lookAt(target); camera.updateProjectionMatrix();
