@@ -71,11 +71,18 @@ jobs:
       - name: npm install (tanpa script)
         working-directory: explainer-video
         run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Pasang Chrome (runner tidak menyediakan google-chrome)
+        run: |
+          if ! command -v google-chrome >/dev/null; then
+            curl -fsSL -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq /tmp/chrome.deb
+          fi
+          google-chrome --version; ffmpeg -version | head -1
       - name: Render chunk
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: |
-          which google-chrome ffmpeg
           start=$(date -u +%s)
           node explainer-test/render-chunk.mjs "$TARGET" \
             ${{ matrix.chunk.start }} ${{ matrix.chunk.frames }} "$FPS" \
