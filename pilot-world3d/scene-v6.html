@@ -499,8 +499,8 @@ const sinkGroup=new THREE.Group();sinkGroup.position.set(-3.4,0,14);town.add(sin
   const prof=[[3.05,0.12],[2.85,-0.35],[2.45,-0.95],[1.95,-1.55],[1.35,-2.1],[0.7,-2.5],[0.05,-2.62]];
   const lathe=new THREE.LatheGeometry(prof.map(p=>new THREE.Vector2(p[0],p[1])),36);
   const pos=lathe.attributes.position,cols=[];
-  const bandCols=[new THREE.Color(0x6e5233),new THREE.Color(0x7d5c38),new THREE.Color(0x5d4630),
-    new THREE.Color(0x4c3a2a),new THREE.Color(0x38281c),new THREE.Color(0x241610),new THREE.Color(0x180c06)];
+  const bandCols=[new THREE.Color(0x9a7a52),new THREE.Color(0x8a6a48),new THREE.Color(0x75562f),
+    new THREE.Color(0x63482c),new THREE.Color(0x4c3620),new THREE.Color(0x33200f),new THREE.Color(0x201106)];
   for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
     const a=Math.atan2(z,x),r=Math.hypot(x,z);
     const n=1+Math.sin(a*7+1.3)*0.07+Math.sin(a*13+y*2)*0.05;
@@ -515,7 +515,7 @@ const sinkGroup=new THREE.Group();sinkGroup.position.set(-3.4,0,14);town.add(sin
   walls.receiveShadow=true;sinkGroup.add(walls);
   // dasar bara menyala redup + gumpalan batu bara
   const emberDisc=mesh(new THREE.CircleGeometry(1.15,20),
-    new THREE.MeshStandardMaterial({color:0x140a05,emissive:0xff4d00,emissiveIntensity:0.85,roughness:1}),
+    new THREE.MeshStandardMaterial({color:0x140a05,emissive:0xff4d00,emissiveIntensity:1.5,roughness:1}),
     0,-2.55,0,sinkGroup);
   emberDisc.rotation.x=-Math.PI/2;emberDisc.castShadow=false;
   for(let i=0;i<16;i++){const a=rnd()*6.28,r=rnd()*1.15;
@@ -530,13 +530,13 @@ const sinkGroup=new THREE.Group();sinkGroup.position.set(-3.4,0,14);town.add(sin
       rnd()>0.5?matRock:matDirt,Math.cos(a)*r,y,Math.sin(a)*r,sinkGroup);
     rock.rotation.set(rnd()*3,rnd()*3,rnd()*3);rock.scale.y=0.7;}
   // bibir patah: lempeng tanah berumput terkelupas miring ke dalam/keluar
-  for(let i=0;i<20;i++){const a=i/20*6.28+rnd()*0.24;
+  for(let i=0;i<22;i++){const a=i/22*6.28+rnd()*0.2;
     const slab=new THREE.Group();
-    slab.position.set(Math.cos(a)*3.15,0.1+rnd()*0.14,Math.sin(a)*3.15);
+    slab.position.set(Math.cos(a)*3.35,0.06+rnd()*0.1,Math.sin(a)*3.35);
     slab.rotation.y=-a+Math.PI/2;
-    const dirtSlab=box(0.95+rnd()*0.5,0.34,0.8+rnd()*0.45,matDirt,0,0,0,slab);
-    box(0.99+rnd()*0.5,0.13,0.84+rnd()*0.45,matGrass,0,0.22,0,slab);
-    slab.rotation.x=(rnd()-0.28)*0.55;slab.rotation.z=(rnd()-0.5)*0.3;
+    box(0.62+rnd()*0.34,0.3,0.55+rnd()*0.3,matDirt,0,0,0,slab);
+    box(0.64+rnd()*0.34,0.09,0.57+rnd()*0.3,M(0x4d7d3a,1),0,0.19,0,slab);
+    slab.rotation.x=0.22+rnd()*0.3;slab.rotation.z=(rnd()-0.5)*0.35;
     sinkGroup.add(slab);}
   // akar pohon menjuntai di bibir + pohon kecil miring mau tumbang ke lubang
   for(let i=0;i<7;i++){const a=rnd()*6.28;
@@ -557,7 +557,7 @@ const sinkGroup=new THREE.Group();sinkGroup.position.set(-3.4,0,14);town.add(sin
       new THREE.MeshStandardMaterial({color:0x1a0d05,emissive:0xff5a00,emissiveIntensity:1.5}),0,0.015,0,sinkGroup);
     gl.scale.y=0.4;gl.castShadow=false;cracks.push(gl);
     for(let j=0;j<3;j++){const pp=pts[1+j*2];
-      const chunk=box(0.4+rnd()*0.3,0.14,0.45+rnd()*0.3,j%2?matGrass:matDirt,
+      const chunk=box(0.3+rnd()*0.22,0.12,0.34+rnd()*0.22,j%2?matAsphalt:matDirt,
         pp.x+(rnd()-0.5)*0.7,0.1,pp.z+(rnd()-0.5)*0.7,sinkGroup,rnd()*3);
       chunk.rotation.set((rnd()-0.5)*0.4,rnd()*3,(rnd()-0.5)*0.4);}}
 }
@@ -567,6 +567,8 @@ sinkCover.rotation.x=-Math.PI/2;sinkCover.castShadow=false;
 const sinkCoverDirt=mesh(new THREE.CircleGeometry(3.0,30),matDirt,-3.4,0.03,14,town);
 sinkCoverDirt.rotation.x=-Math.PI/2;sinkCoverDirt.castShadow=false;
 addSmoke(sinkGroup,0,-1.9,0,5,1.05,5.2,0xf0f4f6,0.42);
+const sinkGlow=new THREE.PointLight(0xff6a1a,16,11,1.8);
+sinkGlow.position.set(0,-1.3,0);sinkGroup.add(sinkGlow);
 
 // ---------- trash pit 1962 ----------
 const pit=new THREE.Group();pit.position.set(26,0,-18);scene.add(pit);
@@ -920,7 +922,7 @@ const CAM=[
  [[-2.2,-25.2,14],[0,-27,-14],[2.0,-25.6,-6],[0,-27.4,-26]],
  [[3.4,-24.6,-2],[0,-27.6,-20],[-2.6,-25.4,-12],[0,-28,-24]],
  [[-8,4.2,17],[5,1.6,4],[7,4.6,15],[4.8,1.6,3]],
- [[1,10.5,31],[-6,0.6,10],[-1.5,7.5,25],[-3.4,0.4,14]],
+ [[4.5,13.5,35],[-4,0.4,13],[2.8,11.5,30.5],[-3.3,-0.4,14.2]],
  [[13.5,7.5,-3],[26,1.4,-18],[17.5,5.2,-8],[26,1.6,-18]],
  [[18,9,40],[0,1,4],[-20,17,48],[0,0,-6]],
  [[0,-48,57],[0,-62,0],[9,-62,50],[-1,-69,0]],
