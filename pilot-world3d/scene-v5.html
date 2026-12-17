@@ -678,9 +678,9 @@ for(let i=0;i<12;i++)addSmoke(cut,-20+rnd()*40,12.7,(rnd()-0.5)*4,2,1.6,6,0xf0f4
 // ---------- Penjelajah Lentera (identitas orisinal, kaya detail) ----------
 function buildHero(){const g=new THREE.Group();
   const coatMat=new THREE.MeshStandardMaterial({color:0x0d655c,roughness:0.92});
-  const coatPts=[[0.56,0.54],[0.54,0.78],[0.47,1.05],[0.4,1.45],[0.42,1.68]].map(p=>new THREE.Vector2(p[0],p[1]));
+  const coatPts=[[0.54,0.64],[0.52,0.85],[0.47,1.05],[0.4,1.45],[0.42,1.68]].map(p=>new THREE.Vector2(p[0],p[1]));
   mesh(new THREE.LatheGeometry(coatPts,20),coatMat,0,0,0,g);            // mantel flare lathe
-  const hem=mesh(new THREE.TorusGeometry(0.55,0.07,8,22),M(0x0a4f49,0.95),0,0.56,0,g);hem.rotation.x=Math.PI/2;
+  const hem=mesh(new THREE.TorusGeometry(0.53,0.07,8,22),M(0x0a4f49,0.95),0,0.66,0,g);hem.rotation.x=Math.PI/2;
   const belt=mesh(new THREE.TorusGeometry(0.455,0.075,8,22),M(0x6e4a2a,0.85),0,1.12,0,g);belt.rotation.x=Math.PI/2;
   rbox(0.2,0.16,0.06,0.02,matChrome,0,1.12,0.47,g);                      // gesper
   for(let i=0;i<3;i++)sph(0.045,M(0xd8b25e,0.45),0,1.52-i*0.24,0.43-i*0.012,g); // kancing kuningan
@@ -726,9 +726,9 @@ function buildHero(){const g=new THREE.Group();
   const armL=limb(-0.5,1.66,0,0.95,coatMat),armR=limb(0.5,1.66,0,0.95,coatMat);
   // kaki dua segmen: paha + betis berlutut + bot (lokomosi nyata v5)
   function buildLeg(x){const hip=new THREE.Group();hip.position.set(x,0.68,0);g.add(hip);
-    cyl(0.125,0.105,0.36,M(0x374151,0.95),0,-0.18,0,hip,12);            // paha
+    cyl(0.125,0.105,0.36,M(0x64748a,0.95),0,-0.18,0,hip,12);            // paha
     const knee=new THREE.Group();knee.position.set(0,-0.36,0);hip.add(knee);
-    cyl(0.1,0.085,0.3,M(0x374151,0.95),0,-0.15,0,knee,12);              // betis
+    cyl(0.1,0.085,0.3,M(0x64748a,0.95),0,-0.15,0,knee,12);              // betis
     cyl(0.145,0.155,0.22,M(0x5d4028,0.92),0,-0.24,0,knee,12);           // shaft bot
     rbox(0.24,0.15,0.46,0.06,M(0x4a3220,0.9),0,-0.345,0.1,knee);        // bot
     return {hip,knee};}
@@ -873,14 +873,14 @@ function render(t){
   // LOKOMOSI NYATA v5: jalur jalan per beat, fase langkah dari JARAK tempuh.
   // Kaki stance bergerak mundur linear persis kecepatan tubuh (foot-lock),
   // kaki swing kembali dengan lutut tertekuk. Bukan ayunan sinus bebas.
-  const WALKS={0:{a:[0.1,0,29.6],b:[0.1,0,33.9],face:0.12},
+  const WALKS={0:{a:[-2.4,0,28.6],b:[1.7,0,33.6],face:0.69},
     2:{a:[16.2,0,-8.6],b:[19.6,0,-12.4],face:2.42},
     4:{a:[1.4,-30,-7.8],b:[1.4,-30,-13.4],face:3.14},
     6:{a:[1.4,-30,-15.6],b:[1.4,-30,-19.4],face:3.14},
     7:{a:[2.0,0,12.8],b:[4.5,0,9.3],face:2.52},
     9:{a:[-5.2,0,16.2],b:[-2.6,0,13.2],face:2.43},
     11:{a:[3.4,0,19.2],b:[0.6,0,23.2],face:-0.61},
-    12:{a:[0.1,0,29.6],b:[0.1,0,33.7],face:0.12}};
+    12:{a:[-2.4,0,28.6],b:[1.5,0,33.4],face:0.69}};
   const STEP=0.66,CYCLE=STEP*2,LEGL=0.72;   // panjang langkah & kaki efektif (m)
   function gaitLeg(leg,phi){const u=((phi/(2*Math.PI))%1+1)%1;let s,knee;
     if(u<0.5){s=STEP*(0.5-u);knee=0.08+0.1*Math.sin(u*Math.PI*2);}        // stance: foot-lock linear
