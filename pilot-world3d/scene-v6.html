@@ -511,7 +511,7 @@ const sinkGroup=new THREE.Group();sinkGroup.position.set(-7.2,0,16.8);town.add(s
   lathe.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
   lathe.computeVertexNormals();
   const walls=new THREE.Mesh(lathe,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,
-    flatShading:true,side:THREE.DoubleSide}));
+    flatShading:true,side:THREE.DoubleSide,emissive:0x2a1808,emissiveIntensity:0.55}));
   walls.receiveShadow=true;sinkGroup.add(walls);
   // dasar bara menyala redup + gumpalan batu bara
   const emberDisc=mesh(new THREE.CircleGeometry(1.4,20),
@@ -529,15 +529,14 @@ const sinkGroup=new THREE.Group();sinkGroup.position.set(-7.2,0,16.8);town.add(s
     const rock=mesh(new THREE.DodecahedronGeometry(0.17+rnd()*0.3,0),
       rnd()>0.5?matRock:matDirt,Math.cos(a)*r,y,Math.sin(a)*r,sinkGroup);
     rock.rotation.set(rnd()*3,rnd()*3,rnd()*3);rock.scale.y=0.7;}
-  // bibir patah: lempeng tanah berumput terkelupas miring ke dalam/keluar
-  for(let i=0;i<22;i++){const a=i/22*6.28+rnd()*0.2;
-    const slab=new THREE.Group();
-    slab.position.set(Math.cos(a)*3.35,0.06+rnd()*0.1,Math.sin(a)*3.35);
-    slab.rotation.y=-a+Math.PI/2;
-    box(0.62+rnd()*0.34,0.3,0.55+rnd()*0.3,matDirt,0,0,0,slab);
-    box(0.6+rnd()*0.3,0.07,0.52+rnd()*0.26,M(0x5d6e3a,1),0,0.18,0,slab);
-    slab.rotation.x=0.22+rnd()*0.3;slab.rotation.z=(rnd()-0.5)*0.35;
-    sinkGroup.add(slab);}
+  // bibir patah: gundukan tanah & batu terkubur sebagian mengelilingi mulut lubang
+  for(let i=0;i<26;i++){const a=i/26*6.28+rnd()*0.2,r=3.15+rnd()*0.55;
+    const mound=mesh(new THREE.DodecahedronGeometry(0.34+rnd()*0.34,0),
+      rnd()>0.4?matDirt:matRock,Math.cos(a)*r,0.02+rnd()*0.12,Math.sin(a)*r,sinkGroup);
+    mound.rotation.set(rnd()*3,rnd()*3,rnd()*3);mound.scale.y=0.55;
+    if(i%3===0){const sod=mesh(new THREE.DodecahedronGeometry(0.3+rnd()*0.2,0),M(0x55703c,1),
+      Math.cos(a)*(r+0.35),0.08,Math.sin(a)*(r+0.35),sinkGroup);
+      sod.scale.y=0.4;sod.rotation.y=rnd()*3;}}
   // akar pohon menjuntai di bibir + pohon kecil miring mau tumbang ke lubang
   for(let i=0;i<7;i++){const a=rnd()*6.28;
     sinkGroup.add(wire(new THREE.Vector3(Math.cos(a)*3.2,0.24,Math.sin(a)*3.2),
@@ -921,7 +920,7 @@ const CAM=[
  [[-2.2,-25.2,14],[0,-27,-14],[2.0,-25.6,-6],[0,-27.4,-26]],
  [[3.4,-24.6,-2],[0,-27.6,-20],[-2.6,-25.4,-12],[0,-28,-24]],
  [[-8,4.2,17],[5,1.6,4],[7,4.6,15],[4.8,1.6,3]],
- [[2.5,13.5,1.5],[-6.5,0.2,16.3],[0.5,10.5,5.0],[-7.1,-0.5,16.9]],
+ [[1.5,12,3.5],[-6.8,0,16.5],[-1.2,8.6,7.6],[-7.2,-0.6,16.9]],
  [[13.5,7.5,-3],[26,1.4,-18],[17.5,5.2,-8],[26,1.6,-18]],
  [[18,9,40],[0,1,4],[-20,17,48],[0,0,-6]],
  [[0,-48,57],[0,-62,0],[9,-62,50],[-1,-69,0]],
