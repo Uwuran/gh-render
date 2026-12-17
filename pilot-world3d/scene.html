@@ -1,0 +1,318 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script></head>
+<body><script type="module">
+import * as THREE from 'three';
+const Q=new URLSearchParams(location.search);
+const W=+(Q.get('w')||1080), H=+(Q.get('h')||1920), DUR=54.74;
+const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;document.body.appendChild(canvas);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(W,H,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9fc7e8);scene.fog=new THREE.Fog(0xa8c8e0,55,140);
+const camera=new THREE.PerspectiveCamera(46,W/H,0.1,400);
+const sun=new THREE.DirectionalLight(0xffe3b3,2.6);sun.position.set(28,42,18);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-45;sun.shadow.camera.right=45;sun.shadow.camera.top=45;sun.shadow.camera.bottom=-45;sun.shadow.camera.far=120;
+scene.add(sun);scene.add(new THREE.HemisphereLight(0xbfe0ff,0x5a6b4a,0.95));
+const M=(c,r=0.9,e=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:0,emissive:e,emissiveIntensity:e?1:0});
+const box=(w,h,d,c,x=0,y=0,z=0,ry=0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);m.rotation.y=ry;m.castShadow=true;m.receiveShadow=true;return m;};
+const cyl=(rt,rb,h,c,x=0,y=0,z=0,seg=10)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),M(c));m.position.set(x,y,z);m.castShadow=true;return m;};
+const sph=(r,c,x=0,y=0,z=0,sx=1,sy=1,sz=1)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),M(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;return m;};
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,k)=>a+(b-a)*k;
+const ease=k=>k*k*(3-2*k), seg=(t,a,b)=>ease(clamp((t-a)/(b-a),0,1));
+
+// ---------- smoke sprite texture ----------
+const smokeTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+const gr=g.createRadialGradient(64,64,4,64,64,62);gr.addColorStop(0,'rgba(255,255,255,0.85)');gr.addColorStop(0.55,'rgba(240,240,240,0.38)');gr.addColorStop(1,'rgba(240,240,240,0)');
+g.fillStyle=gr;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c);})();
+const smoke=[];
+function addSmoke(parent,x,y,z,n,scale,rise,tint=0xffffff){
+  for(let i=0;i<n;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,color:tint,transparent:true,opacity:0.5,depthWrite:false}));
+  sp.userData={x,y,z,ph:rnd(),scale,rise,drift:(rnd()-0.5)*1.6};parent.add(sp);smoke.push(sp);} }
+function tickSmoke(t){for(const sp of smoke){const u=sp.userData;const k=((t*0.14)+u.ph)%1;
+  sp.position.set(u.x+u.drift*k*3+Math.sin(t*0.7+u.ph*9)*0.3,u.y+k*u.rise,u.z);
+  const s=u.scale*(0.55+k*1.5);sp.scale.set(s,s,1);sp.material.opacity=0.55*(1-k)*Math.min(1,k*6);} }
+
+// ---------- town ----------
+const town=new THREE.Group();scene.add(town);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(240,240),M(0x6d8a52,1));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;town.add(ground);
+// road along z with glowing cracks
+const roadSegs=[];
+for(let i=0;i<16;i++){const z=-52+i*6.6;const s=box(7,0.14,6.7,0x3c3f45,0,0.07,z);s.receiveShadow=true;town.add(s);roadSegs.push(s);
+  const line=box(0.28,0.16,2.6,0xf2d16b,0,0.09,z);town.add(line);}
+const cracks=[];
+for(let i=0;i<26;i++){const x=(rnd()-0.5)*5.6,z=-48+rnd()*96;
+  const c=new THREE.Mesh(new THREE.BoxGeometry(0.16+rnd()*0.22,0.1,1.2+rnd()*2.6),
+    new THREE.MeshStandardMaterial({color:0x1a0d05,emissive:0xff5a00,emissiveIntensity:2.2}));
+  c.position.set(x,0.16,z);c.rotation.y=(rnd()-0.5)*0.9;town.add(c);cracks.push(c);
+  if(i%3===0)addSmoke(town,x,0.4,z,3,1.5,5.5,0xf4f6f8);}
+// cross streets
+for(const z of[-30,-6,18,40]){const s=box(64,0.12,5.6,0x44484f,0,0.06,z);s.receiveShadow=true;town.add(s);}
+function house(x,z,ry,wall,roofC){
+  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;
+  g.add(box(5.4,4.6,4.6,wall,0,2.3,0));
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(4.35,2.3,4),M(roofC));roof.position.y=5.75;roof.rotation.y=Math.PI/4;roof.scale.set(1,1,0.86);roof.castShadow=true;g.add(roof);
+  g.add(box(0.7,1.7,0.7,0x8a5a4a,1.7,6.1,0));
+  for(const wx of[-1.5,1.5])for(const wy of[1.5,3.4]){
+    const win=new THREE.Mesh(new THREE.BoxGeometry(0.95,1.25,0.1),
+      new THREE.MeshStandardMaterial({color:0x223038,emissive:0xffc46b,emissiveIntensity:0.55}));
+    win.position.set(wx,wy,2.33);g.add(win);}
+  g.add(box(1.1,2.2,0.12,0x5a3d2c,0,1.1,2.33));
+  g.add(box(6,0.25,5.4,0x9a9a92,0,0.12,0));town.add(g);return g;}
+const houses=[];
+const wallCols=[0xe8dcc4,0xd9c9a8,0xc7d3d8,0xe3c8b8,0xd8dfc8,0xead9d0];
+for(let i=0;i<9;i++){const z=-44+i*11;
+  if(i%3!==2)houses.push(house(-9.5,z,Math.PI/2,wallCols[i%6],0x6b4a3a));
+  if(i%4!==1)houses.push(house(9.5,z+5,-Math.PI/2,wallCols[(i+3)%6],0x54504e));}
+// empty lots: foundation slabs + rubble
+for(const [x,z] of[[-9.5,-22],[9.5,-33],[-9.5,11],[9.5,22],[-9.5,33],[16,-6],[-16,18]]){
+  town.add(box(6,0.35,5.2,0xa8a49a,x,0.18,z));
+  for(let i=0;i<5;i++)town.add(box(0.7+rnd(),0.4,0.6,0x8f8a80,x+(rnd()-0.5)*4.4,0.45,z+(rnd()-0.5)*3.6,rnd()*3));
+  addSmoke(town,x,0.5,z,2,1.7,6,0xeef2f4);}
+// church on hill
+const church=new THREE.Group();church.position.set(-24,2.2,-40);church.rotation.y=0.5;
+church.add(box(6,5,10,0xf0ead8,0,2.5,0));
+const croof=new THREE.Mesh(new THREE.ConeGeometry(4.6,2.6,4),M(0x4e5a63));croof.position.y=6.3;croof.rotation.y=Math.PI/4;croof.scale.set(0.78,1,1.35);croof.castShadow=true;church.add(croof);
+church.add(box(2,7.5,2,0xf0ead8,0,3.75,5.4));
+const steeple=new THREE.Mesh(new THREE.ConeGeometry(1.7,3.6,4),M(0x3e4a52));steeple.position.set(0,9.3,5.4);steeple.rotation.y=Math.PI/4;church.add(steeple);
+church.add(box(0.18,1.3,0.18,0xf2d16b,0,11.6,5.4));church.add(box(0.85,0.18,0.18,0xf2d16b,0,11.75,5.4));
+town.add(church);
+const hill=sph(17,0x5d7d47,-27,-13.5,-42,1.5,1,1.2);hill.receiveShadow=true;town.add(hill);
+// hills + trees
+for(const [x,z,r] of[[-70,-70,42],[55,-85,48],[-85,10,40],[80,25,44],[0,-105,55],[-60,70,40],[65,75,42]]){
+  const h=sph(r,0x55763f,x,-r*0.72,z,1.3,1,1);h.receiveShadow=true;town.add(h);}
+const trunkG=new THREE.CylinderGeometry(0.16,0.24,1.4,6),leafG=new THREE.ConeGeometry(1.5,4.2,8);
+const trunkM=M(0x5a4030),leafM=M(0x3e6b34),leafM2=M(0x4d7d3a);
+for(let i=0;i<130;i++){let x=(rnd()-0.5)*170,z=(rnd()-0.5)*170;
+  if(Math.abs(x)<15&&Math.abs(z)<58)continue; if(x>10&&x<42&&z>-34&&z<-2)continue; if(Math.abs(z+30)<5||Math.abs(z+6)<5||Math.abs(z-18)<5)continue;
+  const s=0.8+rnd()*1.1;const tr=new THREE.Mesh(trunkG,trunkM);tr.position.set(x,0.7*s,z);tr.scale.setScalar(s);town.add(tr);
+  const lf=new THREE.Mesh(leafG,rnd()>0.5?leafM:leafM2);lf.position.set(x,(1.4+2.1)*s,z);lf.scale.setScalar(s);lf.castShadow=true;town.add(lf);}
+// clouds
+const clouds=[];
+for(let i=0;i<9;i++){const g=new THREE.Group();const cx=(rnd()-0.5)*150,cy=30+rnd()*14,cz=-40-rnd()*70;
+  for(let j=0;j<4;j++){const cm=sph(3+rnd()*3,0xffffff,j*3.4-5,rnd()*1.2,0,1.5,0.55,1);cm.material=new THREE.MeshBasicMaterial({color:0xf4f9ff});g.add(cm);}
+  g.position.set(cx,cy,cz);g.traverse(o=>{o.castShadow=false;});scene.add(g);clouds.push(g);}
+// town sign
+function textBoard(text,w,h,bg,fg){const c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*h/w);
+  const g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,c.width,c.height);
+  g.strokeStyle=fg;g.lineWidth=14;g.strokeRect(14,14,c.width-28,c.height-28);
+  g.fillStyle=fg;g.font=`900 ${c.height*0.52}px Arial`;g.textAlign='center';g.textBaseline='middle';
+  g.fillText(text,c.width/2,c.height/2+4);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.18),[M(0x4a4a4a),M(0x4a4a4a),M(0x4a4a4a),M(0x4a4a4a),
+    new THREE.MeshStandardMaterial({map:t,roughness:0.7}),M(0x4a4a4a)]);m.castShadow=true;return m;}
+const sign=textBoard('CENTRALIA',6.2,1.6,'#14532d','#ffffff');sign.position.set(-5.2,2.5,22);sign.rotation.y=0.3;town.add(sign);
+town.add(cyl(0.09,0.09,2.6,0x777777,-8.6,1.3,28.2));town.add(cyl(0.09,0.09,2.6,0x777777,-4.2,1.3,29.8));
+// sinkhole (beat 8)
+const sink=new THREE.Mesh(new THREE.CircleGeometry(2.6,26),M(0x120a06,1));
+sink.rotation.x=-Math.PI/2;sink.position.set(-3.4,0.22,14);sink.scale.setScalar(0.01);town.add(sink);
+const sinkRim=new THREE.Mesh(new THREE.TorusGeometry(2.6,0.32,8,26),M(0x4a3826,1));
+sinkRim.rotation.x=Math.PI/2;sinkRim.position.copy(sink.position);sinkRim.scale.setScalar(0.01);town.add(sinkRim);
+
+// ---------- trash pit (beat 3/9) ----------
+const pit=new THREE.Group();pit.position.set(26,0,-18);scene.add(pit);
+const pitFloor=new THREE.Mesh(new THREE.CircleGeometry(11,30),M(0x6b5a48,1));pitFloor.rotation.x=-Math.PI/2;pitFloor.position.y=0.06;pitFloor.receiveShadow=true;pit.add(pitFloor);
+for(let i=0;i<22;i++){const a=rnd()*Math.PI*2,r=9.5+rnd()*2.5;
+  pit.add(box(2+rnd()*2.4,1+rnd()*1.6,2,0x7d6a52,Math.cos(a)*r,0.6,Math.sin(a)*r,rnd()*3));}
+const trashCols=[0xb8b0a0,0x8a94a0,0xc4b498,0x9aa88e,0xb09888];
+for(let i=0;i<26;i++){const a=rnd()*Math.PI*2,r=rnd()*6.5;
+  pit.add(box(0.8+rnd()*1.3,0.5+rnd()*0.8,0.8+rnd(),trashCols[i%5],Math.cos(a)*r,0.4+rnd()*0.7,Math.sin(a)*r,rnd()*3));}
+const flames=[];
+function flame(parent,x,y,z,s){const g=new THREE.Group();g.position.set(x,y,z);
+  const outer=new THREE.Mesh(new THREE.ConeGeometry(0.42*s,1.55*s,8),
+    new THREE.MeshStandardMaterial({color:0xe64a00,emissive:0xd63c00,emissiveIntensity:1.5,transparent:true,opacity:0.88}));
+  outer.position.y=0.78*s;g.add(outer);
+  const inner=new THREE.Mesh(new THREE.ConeGeometry(0.3*s,1.25*s,8),
+    new THREE.MeshStandardMaterial({color:0xffb020,emissive:0xff8c00,emissiveIntensity:1.9}));
+  inner.position.y=0.62*s;g.add(inner);g.userData={ph:rnd()*9,s};parent.add(g);flames.push(g);return g;}
+for(let i=0;i<9;i++){const a=rnd()*Math.PI*2,r=rnd()*4.6;flame(pit,Math.cos(a)*r,0.5,Math.sin(a)*r,0.9+rnd()*0.9);}
+addSmoke(pit,0,2.6,0,7,2.6,10,0xd8dde2);
+// hose spray particles (beat 9)
+const spray=[];
+for(let i=0;i<40;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,color:0xbfe4ff,transparent:true,opacity:0.75,depthWrite:false}));
+  sp.scale.set(0.55,0.55,1);sp.userData={ph:rnd()};sp.visible=false;scene.add(sp);spray.push(sp);}
+
+// ---------- underground tunnel (beats 4-6) ----------
+const under=new THREE.Group();under.position.set(0,-30,0);scene.add(under);
+const tunnelWall=M(0x2e2622,1);
+const floorU=box(9,0.4,64,0x241c18,0,-0.2,0);under.add(floorU);
+for(const sx of[-1,1]){const w=box(1.2,7,64,0x33291f,sx*4.4,3.2,0);under.add(w);}
+under.add(box(10,1.2,64,0x2a211a,0,6.9,0));
+// coal seam veins on walls (glowing)
+const seamGlow=[];
+for(let i=0;i<30;i++){const sx=i%2?1:-1;
+  const v=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.5+rnd()*0.9,2.2+rnd()*3.4),
+    new THREE.MeshStandardMaterial({color:0x140a05,emissive:0xff5a00,emissiveIntensity:1.6+rnd()*1.6}));
+  v.position.set(sx*3.78,0.8+rnd()*4.6,-30+rnd()*60);v.rotation.x=(rnd()-0.5)*0.5;under.add(v);seamGlow.push(v);}
+// timber sets
+for(let i=0;i<9;i++){const z=-28+i*7;
+  under.add(cyl(0.3,0.34,6.4,0x6b4a2e,-3.5,3.2,z,8));under.add(cyl(0.3,0.34,6.4,0x6b4a2e,3.5,3.2,z,8));
+  const beam=cyl(0.3,0.3,7.6,0x75522f,0,6.3,z,8);beam.rotation.z=Math.PI/2;under.add(beam);}
+// coal chunks + fire at far end
+for(let i=0;i<24;i++)under.add(box(0.6+rnd(),0.5,0.6+rnd(),0x17181c,(rnd()-0.5)*6.4,0.25,-30+rnd()*58,rnd()*3));
+for(let i=0;i<7;i++)flame(under,(rnd()-0.5)*4.4,0.2,-26+rnd()*7,1.3+rnd());
+addSmoke(under,0,3.4,-24,6,2.2,4.5,0x9aa0a8);
+const fireLight=new THREE.PointLight(0xff7722,60,34,1.8);fireLight.position.set(0,-26.5,-24);scene.add(fireLight);
+// oxygen stream particles (beat 6): from crack above down to flame
+const oxy=[];
+for(let i=0;i<36;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,color:0x9fd8ff,transparent:true,opacity:0.8,depthWrite:false}));
+  sp.scale.set(0.5,0.5,1);sp.userData={ph:rnd(),ox:(rnd()-0.5)*1.6};sp.visible=false;scene.add(sp);oxy.push(sp);}
+
+// ---------- cutaway block (beat 11) ----------
+const cut=new THREE.Group();cut.position.set(0,-70,0);scene.add(cut);
+cut.add(box(46,3,10,0x6d8a52,0,10.5,0));            // surface grass
+cut.add(box(46,6,10,0x8a6a48,0,6,0));               // soil
+cut.add(box(46,7,10,0x6e6258,0,-0.5,0));            // rock
+cut.add(box(46,8,10,0x4c443e,0,-8,0));              // deep rock
+const seam=new THREE.Mesh(new THREE.BoxGeometry(47,2.6,10.4),
+  new THREE.MeshStandardMaterial({color:0x180c05,emissive:0xff5a00,emissiveIntensity:2.0}));
+seam.position.set(0,-4.6,0);seam.rotation.z=-0.16;cut.add(seam);
+for(let i=0;i<8;i++)cut.add(box(3.4,2.6,10.3,0x14100d,-18+i*5.2,-1.2-(i%3)*1.4,0));
+const seamDark=box(47,2.6,10.2,0x17181c,14,-6.9,0);seamDark.rotation.z=-0.16;cut.add(seamDark);
+for(let i=0;i<7;i++){const hx=-19+i*6.2;const h=house(0,0,0,wallCols[i%6],0x6b4a3a);
+  town.remove(h);h.position.set(hx,12,0);h.scale.setScalar(0.72);cut.add(h);}
+for(let i=0;i<12;i++){const x=-20+rnd()*40;addSmoke(cut,x,12.6,(rnd()-0.5)*4,2,1.6,6,0xf0f4f6);}
+
+// ---------- Lantern Explorer (original identity) ----------
+const hero=new THREE.Group();scene.add(hero);
+const coat=cyl(0.34,0.62,1.35,0x0f766e,0,1.05,0,12);hero.add(coat);            // teal coat
+hero.add(cyl(0.64,0.7,0.22,0x0b5a54,0,0.42,0,12));                              // coat hem
+const head=sph(0.42,0xf2c49b,0,2.12,0);hero.add(head);                           // skin head (not white deadpan)
+const hair=sph(0.44,0x3a2a1c,0,2.3,-0.05,1,0.72,1);hero.add(hair);
+for(const ex of[-0.15,0.15]){const eye=sph(0.055,0x1c1410,ex,2.16,0.39);eye.castShadow=false;hero.add(eye);}
+const nose=sph(0.07,0xe8b088,0,2.04,0.42);hero.add(nose);
+const hatTop=cyl(0.34,0.38,0.34,0x8a6a3a,0,2.62,0,12);hero.add(hatTop);
+hero.add(cyl(0.62,0.62,0.07,0x9a7a44,0,2.46,0,16));                             // hat brim
+hero.add(box(0.5,0.62,0.3,0x7c4a2d,0,1.35,-0.5));                               // backpack
+const scarf=new THREE.Mesh(new THREE.TorusGeometry(0.3,0.13,8,16),M(0xd97706));
+scarf.rotation.x=Math.PI/2;scarf.position.y=1.78;hero.add(scarf);               // amber scarf
+function limb(x,y,z,len,col,r=0.13){const g=new THREE.Group();g.position.set(x,y,z);
+  const m=cyl(r*0.8,r,len,col,0,-len/2,0,8);g.add(m);hero.add(g);return g;}
+const armL=limb(-0.48,1.62,0,0.95,0x0f766e),armR=limb(0.48,1.62,0,0.95,0x0f766e);
+const legL=limb(-0.24,0.55,0,0.62,0x374151,0.15),legR=limb(0.24,0.55,0,0.62,0x374151,0.15);
+for(const a of[armL,armR]){const hand=sph(0.14,0xf2c49b,0,-0.98,0);a.add(hand);}
+for(const l of[legL,legR])l.add(box(0.24,0.14,0.42,0x4a3220,0,-0.64,0.09));
+// lantern in right hand
+const lantern=new THREE.Group();lantern.position.set(0,-1.28,0.12);armR.add(lantern);
+lantern.add(cyl(0.05,0.05,0.3,0x333333,0,0.32,0,6));
+const lampGlass=new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.23,0.42,10),
+  new THREE.MeshStandardMaterial({color:0xffb340,emissive:0xff9500,emissiveIntensity:3.2,transparent:true,opacity:0.95}));
+lantern.add(lampGlass);
+lantern.add(cyl(0.27,0.27,0.08,0x2f3a40,0,0.26,0,10));lantern.add(cyl(0.27,0.27,0.08,0x2f3a40,0,-0.26,0,10));
+const lampLight=new THREE.PointLight(0xffa030,14,11,1.9);lantern.add(lampLight);
+// second character: resident with suitcase (beat 7/10)
+const resident=new THREE.Group();scene.add(resident);
+resident.add(cyl(0.32,0.56,1.25,0x9a3b3b,0,1.0,0,12));
+resident.add(sph(0.4,0xe8b088,0,2.02,0));resident.add(sph(0.42,0x222222,0,2.2,-0.04,1,0.7,1));
+for(const ex of[-0.14,0.14])resident.add(sph(0.05,0x1c1410,ex,2.06,0.37));
+resident.add(box(0.85,0.62,0.3,0x6b4a2e,0.75,0.42,0.1));
+resident.position.set(4.6,0,6);resident.rotation.y=-0.7;
+
+// ---------- overlay chips ----------
+const out=document.createElement('canvas');out.width=W;out.height=H;const og=out.getContext('2d');
+const CHIPS=[[0,3.5,'64 YEARS ON FIRE','#ff5a00'],[8.5,11.5,'1962','#f2d16b'],[22.7,26.7,'OXYGEN IN','#9fd8ff'],
+[26.7,30.8,'CARBON MONOXIDE','#e8e8e8'],[35.5,38.2,'STILL BURNING','#ff5a00'],[42.9,46.9,'90 M DOWN','#ffb340'],
+[46.9,51.4,'+250 YEARS?','#ff5a00'],[51.4,54.74,'STILL BURNING UNDERNEATH','#ffb340']];
+function chip(t){for(const [a,b,txt,col] of CHIPS){if(t<a||t>b)continue;
+  const k=Math.min(1,(t-a)/0.35,(b-t)/0.3);og.save();og.globalAlpha=clamp(k,0,1);
+  let fs=74;og.font=`900 ${fs}px Arial`;while(og.measureText(txt).width>W-180&&fs>40){fs-=6;og.font=`900 ${fs}px Arial`;}const w=og.measureText(txt).width+72;
+  og.fillStyle='rgba(10,14,18,0.72)';const x=(W-w)/2,y=150;
+  og.beginPath();og.roundRect(x,y,w,118,26);og.fill();
+  og.strokeStyle=col;og.lineWidth=5;og.stroke();
+  og.fillStyle='#ffffff';og.textAlign='center';og.textBaseline='middle';og.fillText(txt,W/2,y+62);
+  og.restore();}}
+
+// ---------- beats / camera ----------
+const BEATS=[0,3.54,8.5,14.26,18.04,22.66,26.74,30.84,35.54,38.16,42.86,46.86,51.38,54.74];
+// cam pos/target per beat start->end
+const CAM=[
+ [[3.4,2.2,47],[0,2.4,30],[-0.6,2.6,40],[0,2.2,26]],            //1 hook push-in street, hero+sign+cracks
+ [[-16,10,44],[0,1,6],[14,26,52],[0,0,-8]],                     //2 aerial crane over town
+ [[15,6.5,-2],[26,1.2,-18],[18.5,4.2,-7],[26,1.4,-18]],              //3 trash pit fire
+ [[2.6,2.2,24],[0,0.4,14],[0,-24.5,16],[0,-27.5,-6]],           //4 dive through crack into tunnel
+ [[-2.2,-25.2,14],[0,-27,-14],[2.0,-25.6,-6],[0,-27.4,-26]],    //5 tunnel dolly to fire
+ [[3.4,-24.6,-2],[0,-27.6,-20],[-2.6,-25.4,-12],[0,-28,-24]],   //6 oxygen macro tunnel
+ [[-8,4.2,17],[5,1.6,4],[7,4.6,15],[4.8,1.6,3]],                 //7 smoke yards lateral
+ [[1,10.5,31],[-6,0.6,10],[-1.5,7.5,25],[-3.4,0.4,14]],          //8 road buckle + sinkhole
+ [[14,5.5,-4],[26,1.4,-18],[18,3.6,-9],[26,1.6,-18]],              //9 hose spray pit
+ [[18,9,40],[0,1,4],[-20,17,48],[0,0,-6]],                      //10 demolish crane pull
+ [[0,-52,44],[0,-66,0],[13,-57,40],[0,-68,0]],                   //11 cutaway layers
+ [[26,13,44],[0,2,0],[-28,16,40],[0,2,-4]],                      //12 dusk orbit wide
+ [[3.4,2.2,47],[0,2.4,30],[0.8,2.0,39],[0,2.4,27]],             //13 loop-back hook framing
+];
+const HERO_POS=[[1.6,0,34.5,0.35],[1.6,0,31.5,0.35],[16.5,0,-9,2.2],[16.5,0,-9,2.2],
+[1.4,-30,2,3.05],[1.4,-30,-10,3.05],[1.4,-30,-16,3.05],[5.2,0,8,2.5],[-4.6,0,15.5,2.7],
+[15.5,0,-8,2.3],[3,0,20,2.85],[3,0,20,2.85],[1.6,0,33.5,0.35],[1.6,0,31.8,0.35]];
+function beatIdx(t){for(let i=0;i<13;i++)if(t<BEATS[i+1])return i;return 12;}
+const V=(a)=>new THREE.Vector3(a[0],a[1],a[2]);
+function render(t){
+  const bi=beatIdx(t),bt=(t-BEATS[bi])/(BEATS[bi+1]-BEATS[bi]),e=ease(clamp(bt,0,1));
+  const c=CAM[bi];
+  camera.position.lerpVectors(V(c[0]),V(c[1+1]),e);
+  const tgt=new THREE.Vector3().lerpVectors(V(c[1]),V(c[3]),e);
+  if(bi===3){if(bt<0.45){const k=ease(bt/0.45);camera.position.lerpVectors(V([2.6,2.2,24]),V([0.4,0.9,17]),k);tgt.lerpVectors(V([0,0.4,14]),V([0,0.1,12]),k);}
+    else{const k=ease((bt-0.45)/0.55);camera.position.lerpVectors(V([0,-24.8,17]),V([0,-25.4,9]),k);tgt.lerpVectors(V([0,-27.5,2]),V([0,-27.5,-10]),k);}}
+  camera.lookAt(tgt);
+  // visibility / grade per beat
+  pit.visible=(bi===2||bi===8);
+  under.visible=(bi>=3&&bi<=5); fireLight.visible=under.visible;
+  cut.visible=(bi===10);
+  town.visible=bi!==10&&!(bi>=4&&bi<=5)&&!(bi===3&&bt>=0.45);
+  resident.visible=(bi===6||bi===9);
+  const dusk=bi>=11?seg(t,46.86,49.5):0;
+  scene.background.copy(new THREE.Color(0x9fc7e8)).lerp(new THREE.Color(0x3d4470),dusk);
+  scene.fog.color.copy(scene.background);
+  sun.intensity=2.6-1.1*dusk; sun.color.setHSL(0.1-0.04*dusk,0.75,0.72-0.12*dusk);
+  if((bi>=4&&bi<=5)||(bi===3&&bt>=0.45)){scene.background.set(0x0d0a08);scene.fog.color.set(0x0d0a08);scene.fog.near=8;scene.fog.far=46;}
+  else if(bi===10){scene.background.set(0x1c2733);scene.fog.color.set(0x1c2733);scene.fog.near=70;scene.fog.far=170;}
+  else{scene.fog.near=55;scene.fog.far=140;}
+  // hero position/acting
+  const hp=HERO_POS[bi],hn=HERO_POS[Math.min(13,bi+1)];
+  const hx=lerp(hp[0],hn[0],e),hy=lerp(hp[1],hn[1],e),hz=lerp(hp[2],hn[2],e);
+  const walking=(bi===0||bi===4||bi===6||bi===12)?1:0;
+  hero.position.set(hx,hy+Math.abs(Math.sin(t*5.2))*0.09*walking,hz);
+  hero.rotation.y=lerp(hp[3],hn[3],e)+Math.sin(t*0.8)*0.06;
+  const swing=Math.sin(t*5.2)*0.55*walking;
+  armL.rotation.x=swing+(bi===5||bi===10?-2.2*seg(t,BEATS[bi],BEATS[bi]+0.8):0);
+  armR.rotation.x=-swing*0.7-1.05; armR.rotation.z=-0.25+Math.sin(t*2.1)*0.08;
+  legL.rotation.x=-swing;legR.rotation.x=swing;
+  head.rotation.y=Math.sin(t*0.9)*0.28; head.rotation.x=(bi===5?-0.35:0.08*Math.sin(t*1.3));
+  lampGlass.material.emissiveIntensity=3+Math.sin(t*11)*0.5;
+  resident.position.x=4.6+Math.sin(t*0.5)*0.4; resident.rotation.y=-0.7+Math.sin(t*0.7)*0.2;
+  // flames flicker
+  for(const f of flames){const s=f.userData.s;const k=1+Math.sin(t*13+f.userData.ph)*0.16+Math.sin(t*29+f.userData.ph*2)*0.08;
+    f.scale.set(1,k,1);f.rotation.y=t*1.5+f.userData.ph;}
+  for(const c of cracks)c.material.emissiveIntensity=1.8+Math.sin(t*3.1+c.position.z)*0.9;
+  for(const v of seamGlow)v.material.emissiveIntensity=1.7+Math.sin(t*2.6+v.position.z*1.7)*0.9;
+  seam.material.emissiveIntensity=1.8+Math.sin(t*2.2)*0.6;
+  tickSmoke(t);
+  for(let i=0;i<clouds.length;i++)clouds[i].position.x+=Math.sin(t*0.05+i)*0.004;
+  // road buckle + sinkhole beat 8
+  const buck=bi===7?seg(t,31.6,33.4):(bi>7?1:0);
+  roadSegs.forEach((s,i)=>{if(i>5&&i<11){s.rotation.x=(i%2?1:-1)*0.09*buck;s.position.y=0.07+((i%3)*0.13)*buck;}});
+  const sinkK=bi===7?seg(t,32.6,34.2):(bi>7?1:0.01);
+  sink.scale.setScalar(Math.max(0.01,sinkK));sinkRim.scale.setScalar(Math.max(0.01,sinkK));
+  // demolish beat 10: houses shrink away sequentially
+  houses.forEach((h,i)=>{let k=1;
+    if(bi===9)k=1-seg(t,38.6+i*0.22,39.4+i*0.22)*0.96;
+    else if(bi>9&&bi<11)k=0.04;
+    h.scale.set(1,Math.max(0.04,k),1);});
+  // oxygen stream beat 6
+  const oxyOn=bi===5;
+  for(const sp of oxy){sp.visible=oxyOn;if(!oxyOn)continue;const u=sp.userData;
+    const k=((t*0.32)+u.ph)%1;
+    sp.position.set(u.ox*(1-k*0.4),-23.4-k*5.2,-14-k*9);
+    sp.material.opacity=0.85*Math.sin(k*Math.PI);}
+  // hose spray beat 9: arc from hero to pit
+  const sprayOn=bi===8;
+  for(const sp of spray){sp.visible=sprayOn;if(!sprayOn)continue;const u=sp.userData;
+    const k=((t*0.85)+u.ph)%1;
+    sp.position.set(lerp(16.2,25.4,k),1.9+Math.sin(k*Math.PI)*3.4-k*1.2,lerp(-8.6,-17.4,k));
+    sp.material.opacity=0.8*(1-k*0.5);}
+  fireLight.intensity=55+Math.sin(t*9)*14;
+  renderer.render(scene,camera);
+  og.clearRect(0,0,W,H);og.drawImage(canvas,0,0);chip(t);
+  return out.toDataURL('image/jpeg',0.92);
+}
+window.frame=render;window.DUR=DUR;window.ready=true;
+</script></body></html>
