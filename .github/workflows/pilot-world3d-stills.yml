@@ -30,11 +30,29 @@ jobs:
             sudo apt-get update -qq && sudo apt-get install -y -qq /tmp/chrome.deb
           fi
           google-chrome --version
+      - name: Fetch props Poly Haven CC0 (jalur resmi fetch-assets.sh skill, subset)
+        working-directory: thuann/engine
+        run: |
+          s=$(date -u +%s)
+          python3 - <<'PY'
+          import json, os, urllib.request
+          UA = {'User-Agent': 'claude-3d-animated-shorts/1.0'}
+          get = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=60).read()
+          ids = ['potted_plant_01','potted_plant_02','potted_plant_04','pachira_aquatica_01','sofa_02','modern_arm_chair_01','drawer_cabinet','painted_wooden_shelves']
+          base = 'assets/props/polyhaven'
+          for i in ids:
+              g = json.loads(get(f'https://api.polyhaven.com/files/{i}'))['gltf']['1k']['gltf']; os.makedirs(f'{base}/{i}', exist_ok=True)
+              open(f'{base}/{i}/{i}.gltf', 'wb').write(get(g['url']))
+              for rel, v in g.get('include', {}).items():
+                  p = os.path.join(base, i, rel); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'wb').write(get(v['url']))
+          print('poly haven ok')
+          PY
+          echo "FETCH_SECONDS=$(( $(date -u +%s) - s ))" >> "$GITHUB_ENV"
       - name: Render stills v3 + v2 (scene v2 dari git history tidak ada; hanya v3)
         env:
           CHROME: /usr/bin/google-chrome
         run: |
-          cp pilot-world3d/scene.html thuann/engine/pilot-scene.html
+          cp pilot-world3d/scene-v4.html thuann/engine/pilot-scene.html
           node pilot-world3d/stills.cjs thuann/engine pilot-scene.html "${{ inputs.times }}" stills-v3
           ls -la stills-v3
       - uses: actions/upload-artifact@v4

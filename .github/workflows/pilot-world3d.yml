@@ -13,7 +13,7 @@ on:
         description: 'Jumlah chunk paralel (360 frame dibagi rata)'
         required: true
         type: number
-        default: 24
+        default: 48
 
 permissions:
   contents: read
@@ -84,12 +84,30 @@ jobs:
             sudo apt-get install -y -qq /tmp/chrome.deb
           fi
           google-chrome --version; ffmpeg -version | head -1
+      - name: Fetch props Poly Haven CC0 (jalur resmi fetch-assets.sh skill, subset)
+        working-directory: thuann/engine
+        run: |
+          s=$(date -u +%s)
+          python3 - <<'PY'
+          import json, os, urllib.request
+          UA = {'User-Agent': 'claude-3d-animated-shorts/1.0'}
+          get = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=60).read()
+          ids = ['potted_plant_01','potted_plant_02','potted_plant_04','pachira_aquatica_01','sofa_02','modern_arm_chair_01','drawer_cabinet','painted_wooden_shelves']
+          base = 'assets/props/polyhaven'
+          for i in ids:
+              g = json.loads(get(f'https://api.polyhaven.com/files/{i}'))['gltf']['1k']['gltf']; os.makedirs(f'{base}/{i}', exist_ok=True)
+              open(f'{base}/{i}/{i}.gltf', 'wb').write(get(g['url']))
+              for rel, v in g.get('include', {}).items():
+                  p = os.path.join(base, i, rel); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'wb').write(get(v['url']))
+          print('poly haven ok')
+          PY
+          echo "FETCH_SECONDS=$(( $(date -u +%s) - s ))" >> "$GITHUB_ENV"
       - name: Render chunk
         env:
           CHROME: /usr/bin/google-chrome
         run: |
           start=$(date -u +%s)
-          cp pilot-world3d/scene.html thuann/engine/pilot-scene.html
+          cp pilot-world3d/scene-v4.html thuann/engine/pilot-scene.html
           node pilot-world3d/render-chunk.cjs thuann/engine \
             ${{ matrix.chunk.start }} ${{ matrix.chunk.frames }} "$FPS" \
             "chunk-$(printf %02d ${{ matrix.chunk.index }}).mp4"
@@ -103,7 +121,7 @@ jobs:
         run: |
           printf '{"index":%s,"start":%s,"frames":%s,"install_seconds":%s,"fetch_seconds":%s,"render_seconds":%s,"job_seconds":%s}\n' \
             ${{ matrix.chunk.index }} ${{ matrix.chunk.start }} \
-            ${{ matrix.chunk.frames }} "$INSTALL_SECONDS" \
+            ${{ matrix.chunk.frames }} "$INSTALL_SECONDS" "$FETCH_SECONDS" \
             "$RENDER_SECONDS" "$JOB_SECONDS" \
             > "timing-$(printf %02d ${{ matrix.chunk.index }}).json"
           cat "timing-$(printf %02d ${{ matrix.chunk.index }}).json"

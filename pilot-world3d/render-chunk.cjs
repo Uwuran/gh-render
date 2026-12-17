@@ -6,7 +6,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), { spaw
 const [, , ENGINE_ARG, START = '0', FRAMES = '30', FPS = '60', OUT = 'chunk.mp4'] = process.argv;
 const ENGINE = path.resolve(ENGINE_ARG);
 const puppeteer = require(path.join(ENGINE, 'node_modules/puppeteer-core'));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
+const TYPES={'.html':'text/html','.js':'text/javascript','.json':'application/json','.gltf':'model/gltf+json','.glb':'model/gltf-binary','.bin':'application/octet-stream','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.ttf':'font/ttf','.otf':'font/otf'};
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
 (async () => {
   const srv = http.createServer((q, r) => { const f = path.join(ENGINE, decodeURIComponent(q.url.split('?')[0])); if (!f.startsWith(ENGINE) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }

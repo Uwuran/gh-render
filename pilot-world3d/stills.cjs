@@ -2,7 +2,7 @@
 const http=require('http'),fs=require('fs'),path=require('path');
 const ENGINE=path.resolve(process.argv[2]),SCENE=process.argv[3],TIMES=process.argv[4].split(',').map(Number),OUT=process.argv[5];
 const puppeteer=require(path.join(ENGINE,'node_modules/puppeteer-core'));
-const TYPES={'.html':'text/html','.js':'text/javascript','.json':'application/json'};
+const TYPES={'.html':'text/html','.js':'text/javascript','.json':'application/json','.gltf':'model/gltf+json','.glb':'model/gltf-binary','.bin':'application/octet-stream','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.ttf':'font/ttf','.otf':'font/otf'};
 (async()=>{
  const srv=http.createServer((q,r)=>{const f=path.join(ENGINE,decodeURIComponent(q.url.split('?')[0]));
   if(!f.startsWith(ENGINE)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}
@@ -11,7 +11,7 @@ const TYPES={'.html':'text/html','.js':'text/javascript','.json':'application/js
  const browser=await puppeteer.launch({executablePath:process.env.CHROME||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const page=await browser.newPage();
  page.on('pageerror',e=>console.log('PAGE ERROR',e.message));
- await page.goto(`http://127.0.0.1:${port}/${SCENE}?w=1080&h=1920`);
+ await page.goto(`http://127.0.0.1:${port}/${SCENE}?w=${process.env.SW||1080}&h=${process.env.SH||1920}`);
  await page.waitForFunction('window.ready',{timeout:180000});
  fs.mkdirSync(OUT,{recursive:true});
  for(const t of TIMES){const t0=Date.now();const d=await page.evaluate(tt=>window.frame(tt),t);
