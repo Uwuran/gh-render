@@ -331,7 +331,7 @@ function car(x,z,ry,col,rusty=false){const g=new THREE.Group();g.position.set(x,
 // ---------- town assembly ----------
 const town=new THREE.Group();scene.add(town);
 const groundShape=new THREE.Shape();groundShape.absarc(0,0,150,0,Math.PI*2,false);
-const sinkHolePath=new THREE.Path();sinkHolePath.absellipse(-3.4,-14,3.05,3.05,0,Math.PI*2,true);
+const sinkHolePath=new THREE.Path();sinkHolePath.absellipse(-7.2,-14,3.05,3.05,0,Math.PI*2,true);
 groundShape.holes.push(sinkHolePath);
 const groundGeo=new THREE.ShapeGeometry(groundShape,40);
 {const uv=groundGeo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*0.055,uv.getY(i)*0.055);}
@@ -357,7 +357,7 @@ for(let i=0;i<24;i++){const x=(rnd()-0.5)*5.2,z=-46+rnd()*92,len=1.6+rnd()*3.2;
   const fissure=mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),20,0.065,6),M(0x241a12,1),0,0,0,town);
   fissure.scale.y=0.4;fissure.castShadow=false;
   for(let j=0;j<5;j++){const pp=pts[Math.min(6,j+1)];
-    const slab=box(0.34+rnd()*0.3,0.07,0.42+rnd()*0.3,matAsphalt,pp.x+(j%2?0.24:-0.24),0.19,pp.z,town,rnd()*0.8);
+    const slab=box(0.24+rnd()*0.2,0.05,0.3+rnd()*0.2,matAsphalt,pp.x+(j%2?0.2:-0.2),0.17,pp.z,town,rnd()*0.8);
     slab.rotation.z=(j%2?1:-1)*(0.14+rnd()*0.16);}
   const glowMat=new THREE.MeshStandardMaterial({color:0x1a0d05,emissive:0xff5a00,emissiveIntensity:1.7});
   const glow=mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),20,0.018,6),glowMat,0,0.02,0,town);
@@ -494,9 +494,9 @@ popSign.position.set(-3.7,1.55,19.15);popSign.rotation.y=0.22;town.add(popSign);
 // sinkhole beat 7: KAWAH RUNTUHAN SUNGGUHAN — tanah berlubang betulan (hole di
 // groundShape), dinding berlapis menurun ke dasar bara, bibir tanah patah
 // berumput terkelupas, retakan menjalar, uap naik dari dasar. Bukan cakram hitam.
-const sinkGroup=new THREE.Group();sinkGroup.position.set(-3.4,0,14);town.add(sinkGroup);
+const sinkGroup=new THREE.Group();sinkGroup.position.set(-7.2,0,14);town.add(sinkGroup);
 { // dinding kawah: lathe ber-noise, warna strata menggelap ke bawah
-  const prof=[[3.05,0.12],[2.85,-0.35],[2.45,-0.95],[1.95,-1.55],[1.35,-2.1],[0.7,-2.5],[0.05,-2.62]];
+  const prof=[[3.05,0.12],[2.8,-0.3],[2.3,-0.75],[1.8,-1.15],[1.3,-1.45],[0.6,-1.6],[0.05,-1.66]];
   const lathe=new THREE.LatheGeometry(prof.map(p=>new THREE.Vector2(p[0],p[1])),36);
   const pos=lathe.attributes.position,cols=[];
   const bandCols=[new THREE.Color(0x9a7a52),new THREE.Color(0x8a6a48),new THREE.Color(0x75562f),
@@ -514,18 +514,18 @@ const sinkGroup=new THREE.Group();sinkGroup.position.set(-3.4,0,14);town.add(sin
     flatShading:true,side:THREE.DoubleSide}));
   walls.receiveShadow=true;sinkGroup.add(walls);
   // dasar bara menyala redup + gumpalan batu bara
-  const emberDisc=mesh(new THREE.CircleGeometry(1.15,20),
+  const emberDisc=mesh(new THREE.CircleGeometry(1.4,20),
     new THREE.MeshStandardMaterial({color:0x140a05,emissive:0xff4d00,emissiveIntensity:1.5,roughness:1}),
-    0,-2.55,0,sinkGroup);
+    0,-1.58,0,sinkGroup);
   emberDisc.rotation.x=-Math.PI/2;emberDisc.castShadow=false;
   for(let i=0;i<16;i++){const a=rnd()*6.28,r=rnd()*1.15;
     const c=mesh(new THREE.DodecahedronGeometry(0.16+rnd()*0.24,0),
       new THREE.MeshStandardMaterial({color:0x1c1008,emissive:0xff5a00,emissiveIntensity:0.7+rnd()*1.5,roughness:0.9}),
-      Math.cos(a)*r,-2.45+rnd()*0.22,Math.sin(a)*r,sinkGroup);
+      Math.cos(a)*r*1.25,-1.48+rnd()*0.2,Math.sin(a)*r*1.25,sinkGroup);
     c.rotation.set(rnd()*3,rnd()*3,rnd()*3);c.castShadow=false;}
   // batu tertanam di dinding + puing jatuh di lereng
   for(let i=0;i<34;i++){const a=rnd()*6.28,depth=rnd();
-    const r=3.0-depth*1.9,y=0.05-depth*2.3;
+    const r=3.0-depth*1.6,y=0.05-depth*1.5;
     const rock=mesh(new THREE.DodecahedronGeometry(0.17+rnd()*0.3,0),
       rnd()>0.5?matRock:matDirt,Math.cos(a)*r,y,Math.sin(a)*r,sinkGroup);
     rock.rotation.set(rnd()*3,rnd()*3,rnd()*3);rock.scale.y=0.7;}
@@ -535,14 +535,13 @@ const sinkGroup=new THREE.Group();sinkGroup.position.set(-3.4,0,14);town.add(sin
     slab.position.set(Math.cos(a)*3.35,0.06+rnd()*0.1,Math.sin(a)*3.35);
     slab.rotation.y=-a+Math.PI/2;
     box(0.62+rnd()*0.34,0.3,0.55+rnd()*0.3,matDirt,0,0,0,slab);
-    box(0.64+rnd()*0.34,0.09,0.57+rnd()*0.3,M(0x4d7d3a,1),0,0.19,0,slab);
+    box(0.6+rnd()*0.3,0.07,0.52+rnd()*0.26,M(0x5d6e3a,1),0,0.18,0,slab);
     slab.rotation.x=0.22+rnd()*0.3;slab.rotation.z=(rnd()-0.5)*0.35;
     sinkGroup.add(slab);}
   // akar pohon menjuntai di bibir + pohon kecil miring mau tumbang ke lubang
   for(let i=0;i<7;i++){const a=rnd()*6.28;
     sinkGroup.add(wire(new THREE.Vector3(Math.cos(a)*3.2,0.24,Math.sin(a)*3.2),
-      new THREE.Vector3(Math.cos(a)*2.35,-0.75-rnd()*0.5,Math.sin(a)*2.35),-0.25,0.04,trunkMat));}
-  const leanTree=tree(sinkGroup,3.9,-1.4,0.85);leanTree.rotation.z=0.34;leanTree.position.y=0.05;
+      new THREE.Vector3(Math.cos(a)*2.35,-0.45-rnd()*0.35,Math.sin(a)*2.35),-0.25,0.04,trunkMat));}
   // pagar picket patah: dua bilah jatuh ke bibir, satu melintang di mulut lubang
   for(let i=0;i<5;i++){const pl=box(0.16,1.0,0.05,matTrim,-3.3+i*0.34,0.32,1.9-i*0.12,sinkGroup);
     pl.rotation.z=0.5+i*0.16;pl.rotation.x=-0.35;}
@@ -562,13 +561,13 @@ const sinkGroup=new THREE.Group();sinkGroup.position.set(-3.4,0,14);town.add(sin
       chunk.rotation.set((rnd()-0.5)*0.4,rnd()*3,(rnd()-0.5)*0.4);}}
 }
 // penutup rumput yang runtuh masuk saat lubang terbuka (sebelumnya menutup hole)
-const sinkCover=mesh(new THREE.CircleGeometry(3.12,30),matGrass,-3.4,0.045,14,town);
+const sinkCover=mesh(new THREE.CircleGeometry(3.12,30),matGrass,-7.2,0.045,14,town);
 sinkCover.rotation.x=-Math.PI/2;sinkCover.castShadow=false;
-const sinkCoverDirt=mesh(new THREE.CircleGeometry(3.0,30),matDirt,-3.4,0.03,14,town);
+const sinkCoverDirt=mesh(new THREE.CircleGeometry(3.0,30),matDirt,-7.2,0.03,14,town);
 sinkCoverDirt.rotation.x=-Math.PI/2;sinkCoverDirt.castShadow=false;
-addSmoke(sinkGroup,0,-1.9,0,5,1.05,5.2,0xf0f4f6,0.42);
+addSmoke(sinkGroup,0,-1.1,0,5,1.05,5.2,0xf0f4f6,0.42);
 const sinkGlow=new THREE.PointLight(0xff6a1a,16,11,1.8);
-sinkGlow.position.set(0,-1.3,0);sinkGroup.add(sinkGlow);
+sinkGlow.position.set(0,-0.75,0);sinkGroup.add(sinkGlow);
 
 // ---------- trash pit 1962 ----------
 const pit=new THREE.Group();pit.position.set(26,0,-18);scene.add(pit);
@@ -922,7 +921,7 @@ const CAM=[
  [[-2.2,-25.2,14],[0,-27,-14],[2.0,-25.6,-6],[0,-27.4,-26]],
  [[3.4,-24.6,-2],[0,-27.6,-20],[-2.6,-25.4,-12],[0,-28,-24]],
  [[-8,4.2,17],[5,1.6,4],[7,4.6,15],[4.8,1.6,3]],
- [[4.5,13.5,35],[-4,0.4,13],[2.8,11.5,30.5],[-3.3,-0.4,14.2]],
+ [[1.5,13,34],[-6.5,0.2,13.5],[-0.5,10.5,29],[-7.1,-0.5,14.2]],
  [[13.5,7.5,-3],[26,1.4,-18],[17.5,5.2,-8],[26,1.6,-18]],
  [[18,9,40],[0,1,4],[-20,17,48],[0,0,-6]],
  [[0,-48,57],[0,-62,0],[9,-62,50],[-1,-69,0]],
@@ -1031,7 +1030,7 @@ function render(t){
   const sinkK=bi===7?seg(t,32.6,34.2):(bi>7?1:0);
   sinkGroup.scale.set(0.55+0.45*sinkK,0.35+0.65*sinkK,0.55+0.45*sinkK);
   sinkCover.visible=sinkK<0.98;sinkCoverDirt.visible=sinkK<0.98;
-  sinkCover.position.y=0.045-sinkK*2.5;sinkCoverDirt.position.y=0.03-sinkK*2.5;
+  sinkCover.position.y=0.045-sinkK*1.7;sinkCoverDirt.position.y=0.03-sinkK*1.7;
   sinkCover.rotation.set(-Math.PI/2+sinkK*0.85,0,sinkK*0.4);
   sinkCoverDirt.rotation.set(-Math.PI/2+sinkK*0.85,0,sinkK*0.4);
   sinkCover.scale.setScalar(1-sinkK*0.35);sinkCoverDirt.scale.setScalar(1-sinkK*0.35);
