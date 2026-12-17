@@ -1,0 +1,44 @@
+name: pilot world3d stills QC
+on:
+  workflow_dispatch:
+    inputs:
+      times:
+        description: 'Detik still, pisah koma'
+        required: true
+        type: string
+        default: '1.5,20,37,44.8,52.5'
+permissions:
+  contents: read
+jobs:
+  stills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clone upstream thuann-vn (shallow)
+        run: git clone --depth 1 https://github.com/thuann-vn/claude-3d-animated-shorts.git thuann
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm install engine (tanpa script)
+        working-directory: thuann/engine
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Pasang Chrome bila hilang
+        run: |
+          if ! command -v google-chrome >/dev/null; then
+            curl -fsSL -o /tmp/chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+            sudo apt-get update -qq && sudo apt-get install -y -qq /tmp/chrome.deb
+          fi
+          google-chrome --version
+      - name: Render stills v3 + v2 (scene v2 dari git history tidak ada; hanya v3)
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: |
+          cp pilot-world3d/scene.html thuann/engine/pilot-scene.html
+          node pilot-world3d/stills.cjs thuann/engine pilot-scene.html "${{ inputs.times }}" stills-v3
+          ls -la stills-v3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pilot3d-stills
+          path: stills-v3
+          retention-days: 3

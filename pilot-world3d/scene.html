@@ -1,18 +1,29 @@
 <!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style>
-<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script></head>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/","three/examples/jsm/":"./node_modules/three/examples/jsm/","postprocessing":"./node_modules/postprocessing/build/index.js","n8ao":"./node_modules/n8ao/dist/N8AO.js"}}</script></head>
 <body><script type="module">
 import * as THREE from 'three';
+import { makePost } from './post.js';   // post chain asli skill thuann-vn, tidak diubah
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const Q=new URLSearchParams(location.search);
 const W=+(Q.get('w')||1080), H=+(Q.get('h')||1920), DUR=54.74;
 const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;document.body.appendChild(canvas);
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
-renderer.setSize(W,H,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+const renderer=new THREE.WebGLRenderer({canvas,antialias:false,preserveDrawingBuffer:true}); // AA via SMAA di post chain skill
+renderer.setSize(W,H,false);renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9fc7e8);scene.fog=new THREE.Fog(0xa8c8e0,55,140);
 const camera=new THREE.PerspectiveCamera(46,W/H,0.1,400);
-const sun=new THREE.DirectionalLight(0xffe3b3,2.6);sun.position.set(28,42,18);sun.castShadow=true;
-sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-45;sun.shadow.camera.right=45;sun.shadow.camera.top=45;sun.shadow.camera.bottom=-45;sun.shadow.camera.far=120;
-scene.add(sun);scene.add(new THREE.HemisphereLight(0xbfe0ff,0x5a6b4a,0.95));
+const sun=new THREE.DirectionalLight(0xffd29a,2.6);sun.position.set(28,42,18);sun.castShadow=true; // warm sun skill
+sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0005;sun.shadow.normalBias=0.02;
+sun.shadow.camera.left=-45;sun.shadow.camera.right=45;sun.shadow.camera.top=45;sun.shadow.camera.bottom=-45;sun.shadow.camera.far=120;
+scene.add(sun);
+const hemi=new THREE.HemisphereLight(0x9fb4e0,0x5a6b4a,0.32);scene.add(hemi); // cool blue fill skill
+{const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;scene.environmentIntensity=0.55;}
+// POST CHAIN SUNGGUHAN skill: n8ao AO + DOF bokeh + mipmap bloom + grade ACES + SMAA (post.js upstream apa adanya)
+const post=makePost({renderer,scene,camera,W,H});
+const U=post.grade.uniforms;
+U.uSat.value=1.2;U.uCon.value=1.22;U.uWarm.value=0.07;U.uVig.value=0.55;renderer.toneMappingExposure=0.42; // nilai terukur skill §3
+post.bloomPass.threshold=0.95;post.bloomPass.strength=0.3; // main.js upstream
+await post.addAO(); // n8ao default skill: aoRadius 0.9, intensity 2.6, halfRes false
 const M=(c,r=0.9,e=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:0,emissive:e,emissiveIntensity:e?1:0});
 const box=(w,h,d,c,x=0,y=0,z=0,ry=0)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);m.rotation.y=ry;m.castShadow=true;m.receiveShadow=true;return m;};
 const cyl=(rt,rb,h,c,x=0,y=0,z=0,seg=10)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),M(c));m.position.set(x,y,z);m.castShadow=true;return m;};
@@ -134,9 +145,9 @@ const embers=[];
 function flame(parent,x,y,z,s){const g=new THREE.Group();g.position.set(x,y,z);
   const mk=(w,h,op,tint)=>{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:flameTex,color:tint,transparent:true,opacity:op,depthWrite:false,blending:THREE.AdditiveBlending}));
     sp.scale.set(w*s,h*s,1);sp.position.y=h*s*0.42;g.add(sp);return sp;};
-  const layers=[mk(1.35,2.4,0.42,0xff7a18),mk(0.9,1.85,0.55,0xffb340),mk(0.5,1.2,0.72,0xfff2c0)];
+  const layers=[mk(1.35,2.4,0.34,0xff7a18),mk(0.9,1.85,0.42,0xffb340),mk(0.5,1.2,0.5,0xffe9a8)];
   const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,opacity:0.75,depthWrite:false,blending:THREE.AdditiveBlending}));
-  glow.scale.set(2.6*s,2.6*s,1);glow.position.y=0.9*s;g.add(glow);
+  glow.scale.set(2.2*s,2.2*s,1);glow.position.y=0.9*s;g.add(glow);
   for(let i=0;i<5;i++){const e=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xffc060,transparent:true,opacity:0.9,depthWrite:false,blending:THREE.AdditiveBlending}));
     e.scale.set(0.16,0.16,1);e.userData={ph:rnd(),ox:(rnd()-0.5)*0.9*s,oz:(rnd()-0.5)*0.9*s,rise:(2.2+rnd()*1.8)*s};
     g.add(e);embers.push(e);}
@@ -236,7 +247,7 @@ for(const l of[legL,legR])l.add(box(0.24,0.14,0.42,0x4a3220,0,-0.64,0.09));
 const lantern=new THREE.Group();lantern.position.set(0,-1.28,0.12);lantern.rotation.x=0.95;armR.add(lantern);
 lantern.add(cyl(0.05,0.05,0.3,0x333333,0,0.32,0,6));
 const lampGlass=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.26,0.5,10),
-  new THREE.MeshStandardMaterial({color:0xffb340,emissive:0xff9500,emissiveIntensity:3.2,transparent:true,opacity:0.95}));
+  new THREE.MeshStandardMaterial({color:0xffb340,emissive:0xff9500,emissiveIntensity:2.4,transparent:true,opacity:0.95}));
 lantern.add(lampGlass);
 lantern.add(cyl(0.27,0.27,0.08,0x2f3a40,0,0.26,0,10));lantern.add(cyl(0.27,0.27,0.08,0x2f3a40,0,-0.26,0,10));
 const lampCap=new THREE.Mesh(new THREE.ConeGeometry(0.3,0.22,10),M(0x2f3a40));lampCap.position.y=0.4;lantern.add(lampCap);
@@ -245,7 +256,7 @@ lampHandle.position.y=0.48;lantern.add(lampHandle);
 for(let i=0;i<4;i++){const a=i*Math.PI/2+0.4;
   lantern.add(cyl(0.028,0.028,0.52,0x222a2e,Math.cos(a)*0.245,0,Math.sin(a)*0.245,5));}
 const lampGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,opacity:0.85,depthWrite:false,blending:THREE.AdditiveBlending}));
-lampGlow.scale.set(1.7,1.7,1);lantern.add(lampGlow);
+lampGlow.scale.set(1.25,1.25,1);lantern.add(lampGlow);
 const lampLight=new THREE.PointLight(0xffa030,14,11,1.9);lantern.add(lampLight);
 // second character: resident with suitcase (beat 7/10)
 const resident=new THREE.Group();scene.add(resident);
@@ -309,7 +320,7 @@ function render(t){
   const dusk=bi>=11?seg(t,46.86,49.5):0;
   scene.background.copy(new THREE.Color(0x9fc7e8)).lerp(new THREE.Color(0x3d4470),dusk);
   scene.fog.color.copy(scene.background);
-  sun.intensity=2.6-1.1*dusk; sun.color.setHSL(0.1-0.04*dusk,0.75,0.72-0.12*dusk);
+  sun.intensity=2.6-1.1*dusk; sun.color.set(0xffd29a).lerp(new THREE.Color(0xff9a6a),dusk);
   if((bi>=4&&bi<=5)||(bi===3&&bt>=0.45)){scene.background.set(0x0d0a08);scene.fog.color.set(0x0d0a08);scene.fog.near=8;scene.fog.far=46;}
   else if(bi===10){scene.background.set(0x1c2733);scene.fog.color.set(0x1c2733);scene.fog.near=70;scene.fog.far=170;}
   else{scene.fog.near=55;scene.fog.far=140;}
@@ -324,14 +335,14 @@ function render(t){
   armR.rotation.x=-swing*0.7-1.05; armR.rotation.z=-0.25+Math.sin(t*2.1)*0.08;
   legL.rotation.x=-swing;legR.rotation.x=swing;
   head.rotation.y=Math.sin(t*0.9)*0.28; head.rotation.x=(bi===5?-0.35:0.08*Math.sin(t*1.3));
-  lampGlass.material.emissiveIntensity=3.4+Math.sin(t*11)*0.6;lampGlow.material.opacity=0.78+Math.sin(t*11)*0.1;
+  lampGlass.material.emissiveIntensity=2.4+Math.sin(t*11)*0.4;lampGlow.material.opacity=0.45+Math.sin(t*11)*0.07;
   resident.position.x=4.6+Math.sin(t*0.5)*0.4; resident.rotation.y=-0.7+Math.sin(t*0.7)*0.2;
   // flames flicker
   for(const f of flames){const u=f.userData;const k=1+Math.sin(t*13+u.ph)*0.17+Math.sin(t*29+u.ph*2)*0.09;
     u.layers.forEach((sp,i)=>{const b=[1.35,0.9,0.5][i]*u.s,bh=[2.4,1.85,1.2][i]*u.s;
       sp.scale.set(b*(2-k)*0.92,bh*k,1);sp.position.y=bh*k*0.42;
-      sp.material.opacity=[0.42,0.55,0.72][i]*(0.88+0.12*Math.sin(t*17+u.ph+i*2));});
-    u.glow.material.opacity=0.34+0.12*Math.sin(t*9+u.ph);}
+      sp.material.opacity=[0.34,0.42,0.5][i]*(0.88+0.12*Math.sin(t*17+u.ph+i*2));});
+    u.glow.material.opacity=0.2+0.07*Math.sin(t*9+u.ph);}
   for(const e of embers){const u=e.userData;const k=((t*0.45)+u.ph)%1;
     e.position.set(u.ox+Math.sin(t*3+u.ph*20)*0.22*k,0.5+k*u.rise,u.oz);
     e.material.opacity=0.95*(1-k);}
@@ -363,11 +374,14 @@ function render(t){
     sp.position.set(lerp(16.2,25.4,k),1.9+Math.sin(k*Math.PI)*3.4-k*1.2,lerp(-8.6,-17.4,k));
     sp.material.opacity=0.8*(1-k*0.5);}
   fireLight.intensity=55+Math.sin(t*9)*14;
-  renderer.render(scene,camera);
-  og.clearRect(0,0,W,H);og.filter='saturate(1.08) contrast(1.05)';og.drawImage(canvas,0,0);og.filter='none';
-  const vg=og.createRadialGradient(W/2,H/2,H*0.32,W/2,H/2,H*0.72);
-  vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(8,10,18,0.34)');
-  og.fillStyle=vg;og.fillRect(0,0,W,H);chip(t);
+  // DOF per shot ala skill §4 (hero push / insert makro dangkal; establish/aerial/orbit tajam).
+  // focus = jarak kamera ke target (satuan dunia); aperture diskalakan ke ukuran set kita.
+  const dofBeats={0:0.0011,2:0.0009,5:0.0016,8:0.0011,12:0.0011};
+  const dofA=dofBeats[bi]||0;
+  post.bokeh.enabled=dofA>0;
+  if(dofA>0){post.bokeh.uniforms.focus.value=camera.position.distanceTo(tgt);post.bokeh.uniforms.aperture.value=dofA;}
+  U.uTime.value=t;post.render();
+  og.clearRect(0,0,W,H);og.drawImage(canvas,0,0);chip(t);
   return out.toDataURL('image/jpeg',0.92);
 }
 window.frame=render;window.DUR=DUR;window.ready=true;
