@@ -57,7 +57,7 @@ jobs:
         env:
           CHROME: /usr/bin/google-chrome
         run: |
-          cp pilot-world3d/scene-v5.html thuann/engine/pilot-scene.html
+          cp pilot-world3d/scene-v6.html thuann/engine/pilot-scene.html
           node pilot-world3d/stills.cjs thuann/engine pilot-scene.html "${{ inputs.times }}" stills-v3
           ls -la stills-v3
       - uses: actions/upload-artifact@v4
