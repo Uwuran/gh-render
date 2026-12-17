@@ -487,10 +487,10 @@ function textBoard(text,w,h,bg,fg){const c=document.createElement('canvas');c.wi
   const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.16),[matSteel,matSteel,matSteel,matSteel,
     new THREE.MeshStandardMaterial({map:t,roughness:0.6}),matSteel]);m.castShadow=true;return m;}
 const sign=textBoard('CENTRALIA',5.0,1.35,'#14532d','#ffffff');
-sign.position.set(-3.7,2.75,19);sign.rotation.y=0.22;town.add(sign);
-cyl(0.09,0.11,2.9,matSteel,-5.7,1.45,18.5,town,10);cyl(0.09,0.11,2.9,matSteel,-1.7,1.45,19.6,town,10);
+sign.position.set(-5.4,2.75,19);sign.rotation.y=0.22;town.add(sign);
+cyl(0.09,0.11,2.9,matSteel,-7.4,1.45,18.5,town,10);cyl(0.09,0.11,2.9,matSteel,-3.4,1.45,19.6,town,10);
 const popSign=textBoard('POP 7',1.7,0.85,'#14532d','#ffffff');
-popSign.position.set(-3.7,1.55,19.15);popSign.rotation.y=0.22;town.add(popSign);
+popSign.position.set(-5.4,1.55,19.15);popSign.rotation.y=0.22;town.add(popSign);
 // sinkhole beat 7: KAWAH RUNTUHAN SUNGGUHAN — tanah berlubang betulan (hole di
 // groundShape), dinding berlapis menurun ke dasar bara, bibir tanah patah
 // berumput terkelupas, retakan menjalar, uap naik dari dasar. Bukan cakram hitam.
@@ -869,7 +869,7 @@ function buildResident(){const g=new THREE.Group();
   g.position.set(4.6,0,6);g.rotation.y=-0.7;scene.add(g);return g;}
 const resident=buildResident();
 // ink outline subjek utama ala skill: inkPx, cokelat gelap #2a1612, bukan hitam murni
-function addInk(root,k=1.045){const inkMat=new THREE.MeshBasicMaterial({color:0x2a1612,side:THREE.BackSide});
+function addInk(root,k=1.03){const inkMat=new THREE.MeshBasicMaterial({color:0x2a1612,side:THREE.BackSide});
   const targets=[];root.traverse(m=>{if(m.isMesh&&m.geometry&&!(m.material&&m.material.transparent)&&m.geometry.type!=='ShapeGeometry')targets.push(m);});
   for(const m of targets){const o=new THREE.Mesh(m.geometry,inkMat);o.scale.setScalar(k);
     o.castShadow=false;o.receiveShadow=false;m.add(o);}}
@@ -921,17 +921,17 @@ function chip(t){for(const [a,b,txt,col] of CHIPS){if(t<a||t>b)continue;
 const BEATS=[0,3.54,8.5,14.26,18.04,22.66,26.74,30.84,35.54,38.16,42.86,46.86,51.38,54.74];
 const CAM=[
  [[1.4,1.7,44.5],[-0.4,2.2,31],[-0.6,1.9,39.5],[-0.2,2.1,27]],
- [[-11,6.5,36],[0,1.2,8],[9,15,40],[0,0.8,-4]],
+ [[-9,5,30],[0,1.2,10],[7,11,34],[0,0.8,-2]],
  [[16.5,5.5,3.5],[26,1.2,-18],[19,4.2,-3],[26,1.4,-18]],
  [[2.6,2.2,24],[0,0.4,14],[0,-24.5,16],[0,-27.5,-6]],
  [[-1.8,-25.4,11],[0,-27,-14],[1.7,-25.8,-6],[0,-27.4,-26]],
  [[2.8,-24.8,-4],[0,-27.6,-20],[-2.2,-25.6,-13],[0,-28,-24]],
  [[-5.5,3.0,14.5],[5,1.6,4],[5.5,3.4,13],[4.8,1.6,3]],
- [[0.5,8.5,-4.5],[-7,0,5.8],[-2.6,6.2,-1.2],[-7.2,-0.6,5.9]],
+ [[-0.5,7.5,-3],[-7.2,-0.4,5.8],[-3.4,5.6,-0.5],[-7.2,-0.6,5.9]],
  [[16.5,5.2,0],[26,1.4,-18],[19.5,4.0,-5],[26,1.6,-18]],
  [[12,6,32],[0,1.2,6],[-14,10,38],[0,0.8,-2]],
  [[0,-50,46],[0,-62,0],[7,-62,40],[-1,-69,0]],
- [[19,9,34],[0,2,0],[-21,11,32],[0,2,-4]],
+ [[23,13,40],[0,2,0],[-25,15,38],[0,2,-4]],
  [[1.4,1.7,44.5],[-0.4,2.2,31],[0.1,1.8,38.5],[-0.2,2.2,27.5]],
 ];
 const HERO_POS=[[1.6,0,34.5,0.35],[1.6,0,31.5,0.35],[16.5,0,-9,2.2],[16.5,0,-9,2.2],
