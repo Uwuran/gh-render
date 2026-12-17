@@ -16,6 +16,6 @@ const TYPES={'.html':'text/html','.js':'text/javascript','.json':'application/js
  fs.mkdirSync(OUT,{recursive:true});
  for(const t of TIMES){const t0=Date.now();const d=await page.evaluate(tt=>window.frame(tt),t);
    fs.writeFileSync(path.join(OUT,`still-${t}.jpg`),Buffer.from(d.split(',')[1],'base64'));
-   console.log(t,'s frame in',((Date.now()-t0)/1000).toFixed(2),'s');}
+   console.log(t,'s hero',JSON.stringify(await page.evaluate(()=>window.__heroState)),'frame in',((Date.now()-t0)/1000).toFixed(2),'s');}
  await browser.close();srv.close();
 })().catch(e=>{console.error(e);process.exit(1);});
