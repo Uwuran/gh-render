@@ -35,9 +35,14 @@ jobs:
         run: |
           s=$(date -u +%s)
           python3 - <<'PY'
-          import json, os, urllib.request
+          import json, os, time, urllib.request
           UA = {'User-Agent': 'claude-3d-animated-shorts/1.0'}
-          get = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=60).read()
+          def get(u):
+              for attempt in range(6):
+                  try: return urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=45).read()
+                  except Exception as e:
+                      if attempt == 5: raise
+                      print('retry', attempt, e); time.sleep(4 + attempt * 5)
           ids = ['potted_plant_01','potted_plant_02','potted_plant_04','pachira_aquatica_01','sofa_02','modern_arm_chair_01','drawer_cabinet','painted_wooden_shelves']
           base = 'assets/props/polyhaven'
           for i in ids:
