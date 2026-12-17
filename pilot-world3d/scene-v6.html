@@ -511,7 +511,7 @@ const sinkGroup=new THREE.Group();sinkGroup.position.set(-7.2,0,5.8);town.add(si
   lathe.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
   lathe.computeVertexNormals();
   const walls=new THREE.Mesh(lathe,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,
-    flatShading:true,side:THREE.DoubleSide,emissive:0x2a1808,emissiveIntensity:0.55}));
+    flatShading:true,side:THREE.DoubleSide,emissive:0x2a1808,emissiveIntensity:0.22}));
   walls.receiveShadow=true;sinkGroup.add(walls);
   // dasar bara menyala redup + gumpalan batu bara
   const emberDisc=mesh(new THREE.CircleGeometry(1.4,20),
@@ -565,7 +565,7 @@ sinkCover.rotation.x=-Math.PI/2;sinkCover.castShadow=false;
 const sinkCoverDirt=mesh(new THREE.CircleGeometry(3.0,30),matDirt,-7.2,0.03,5.8,town);
 sinkCoverDirt.rotation.x=-Math.PI/2;sinkCoverDirt.castShadow=false;
 addSmoke(sinkGroup,0,-1.1,0,5,1.05,5.2,0xf0f4f6,0.42);
-const sinkGlow=new THREE.PointLight(0xff6a1a,16,11,1.8);
+const sinkGlow=new THREE.PointLight(0xff6a1a,8,10,1.8);
 sinkGlow.position.set(0,-0.75,0);sinkGroup.add(sinkGlow);
 
 // ---------- trash pit 1962 ----------
