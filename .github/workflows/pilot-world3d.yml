@@ -112,7 +112,7 @@ jobs:
           CHROME: /usr/bin/google-chrome
         run: |
           start=$(date -u +%s)
-          cp pilot-world3d/scene-v7.html thuann/engine/pilot-scene.html
+          cp pilot-world3d/scene-v8.html thuann/engine/pilot-scene.html
           node pilot-world3d/render-chunk.cjs thuann/engine \
             ${{ matrix.chunk.start }} ${{ matrix.chunk.frames }} "$FPS" \
             "chunk-$(printf %02d ${{ matrix.chunk.index }}).mp4"
